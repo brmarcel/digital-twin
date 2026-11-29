@@ -350,27 +350,15 @@ const connection = createMqtt({
   onMoisture: value => {
     state.updateMoisture(value);
     history.saveReading('moisture', value);
-    historyData.moisture.push({ created_at: new Date().toISOString(), value });
-    renderHistory();
   },
   onWaterLevel: level => {
     dashboard.showWaterLevel(level);
-    notifications.onWaterLevel(level);
     if (level?.valid) {
       history.saveReading('water_level', level.volumeMl);
-      historyData.waterLevel.push({
-        created_at: new Date().toISOString(),
-        volumeMl: level.volumeMl,
-        value: level.percent
-      });
-      renderHistory();
     }
   },
   onStatus: (message, connected) => dashboard.showStatus(message, connected),
-  onConnectionChange: connected => {
-    dashboard.showConnected(connected);
-    notifications.onConnectionChange(connected);
-  },
+  onConnectionChange: connected => dashboard.showConnected(connected),
   onPumpAvailability: availability => dashboard.showPumpAvailability(availability),
   onPumpState: async pumpState => {
     dashboard.showPumpState(pumpState);
@@ -383,35 +371,27 @@ const connection = createMqtt({
       if (eventId !== null) {
         activeWateringStartMs = Date.now();
         activeWateringEventId = eventId;
-        historyData.wateringEvents.unshift({
-          id: eventId,
-          started_at: new Date().toISOString(),
-          mode,
-          duration_ms: null
-        });
-        renderHistory();
       }
     }
 
     if (!isRunning && previousPumpRunning && activeWateringStartMs !== null) {
       const measuredDurationMs = Date.now() - activeWateringStartMs;
       if (activeWateringEventId) {
-        history.updateWateringDuration(activeWateringEventId, measuredDurationMs);
-        const entry = historyData.wateringEvents.find(ev => ev.id === activeWateringEventId);
-        if (entry && !entry.duration_ms) {
-          entry.duration_ms = measuredDurationMs;
-          renderHistory();
-        }
+        await history.updateWateringDuration(activeWateringEventId, measuredDurationMs);
       }
       activeWateringStartMs = null;
       activeWateringEventId = null;
+
+      // Falls die Verlaufsansicht gerade geöffnet ist, frisch aus der Datenbank nachladen
+      if (!document.getElementById('history-fullscreen')?.hidden) {
+        refreshHistory(selectedHours);
+      }
     }
 
     previousPumpRunning = isRunning;
   },
   onPumpConfig: config => dashboard.showPumpConfig(config)
 });
-
 try {
   plantPot = await createPlantPot(scene);
   frameModel(plantPot.size);
