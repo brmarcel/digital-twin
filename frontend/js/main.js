@@ -349,15 +349,14 @@ const state = createPlantState(value => {
 const connection = createMqtt({
   onMoisture: value => {
     state.updateMoisture(value);
-    history.saveReading('moisture', value);
+    // Speichern übernimmt jetzt 24/7 die Supabase Edge Function via EMQX Webhook
   },
   onWaterLevel: level => {
     dashboard.showWaterLevel(level);
-    if (level?.valid) {
-      history.saveReading('water_level', level.volumeMl);
-    }
+    // Speichern übernimmt jetzt 24/7 die Supabase Edge Function via EMQX Webhook
   },
   onStatus: (message, connected) => dashboard.showStatus(message, connected),
+  // ... Rest bleibt unverändert
   onConnectionChange: connected => dashboard.showConnected(connected),
   onPumpAvailability: availability => dashboard.showPumpAvailability(availability),
   onPumpState: async pumpState => {
