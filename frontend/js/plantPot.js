@@ -9,7 +9,6 @@ import { addWaterTank } from './waterTank.js';
 const MODEL_URL = './models/plant-pot-model.obj';
 const DISPLAY_SIZE = 3;
 const SOIL_SEGMENTS = 64;
-const SOIL_HEIGHT_RATIO = 0.55;
 const DRY_COLOR = new THREE.Color(0xa17b51);
 const WET_COLOR = new THREE.Color(0x24180f);
 
@@ -19,7 +18,8 @@ const CAD = Object.freeze({
   width: 254.887296,
   height: 170,
   centerOffsetX: 35,
-  soilRadius: 87,
+  soilRadius: 87.3,   // Innenradius des Pflanzeinsatzes: 87,3–87,5 mm
+  soilFloor: 45,      // Boden des Pflanzeinsatzes (darunter liegt das Wasserbecken)
   soilRimOffset: 7
 });
 
@@ -86,7 +86,9 @@ export async function createPlantPot(scene) {
   const soilX = worldCenter.x - worldSize.x * CAD.centerOffsetX / CAD.width;
   const soilY = worldBox.max.y - worldSize.y * CAD.soilRimOffset / CAD.height;
   const soilZ = worldCenter.z;
-  const soilHeight = worldSize.y * SOIL_HEIGHT_RATIO;
+  // Die Erde füllt den Einsatz vom Boden bis knapp unter den Rand.
+  const soilFloorY = worldBox.min.y + worldSize.y * CAD.soilFloor / CAD.height;
+  const soilHeight = soilY - soilFloorY;
 
   // Ober- und Seitenfläche teilen das Material, damit beide gleich eingefärbt werden.
   const soilMaterial = new THREE.MeshStandardMaterial({
@@ -104,7 +106,7 @@ export async function createPlantPot(scene) {
   scene.add(soilSurface);
 
   const soilBody = new THREE.Mesh(
-    new THREE.CylinderGeometry(soilRadius, soilRadius * 0.92, soilHeight, SOIL_SEGMENTS),
+    new THREE.CylinderGeometry(soilRadius, soilRadius, soilHeight, SOIL_SEGMENTS),
     soilMaterial
   );
   soilBody.position.set(soilX, soilY - soilHeight / 2 - 0.002, soilZ);
