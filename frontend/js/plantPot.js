@@ -18,7 +18,7 @@ const CAD = Object.freeze({
   width: 254.887296,
   height: 170,
   centerOffsetX: 35,
-  soilRadius: 87.3,   // Innenradius des Pflanzeinsatzes: 87,3–87,5 mm
+  soilRadius: 86.8,   // knapp unter dem Innenradius des Einsatzes (87,3–87,5 mm), sonst flimmert die Wand
   soilFloor: 45,      // Boden des Pflanzeinsatzes (darunter liegt das Wasserbecken)
   soilRimOffset: 7
 });

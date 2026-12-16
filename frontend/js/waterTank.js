@@ -52,6 +52,8 @@ const CHAMBER_OUTLINE = [
 ];
 
 const ANIMATION_MS = 900;
+/** Abstand der Clipping-Ebenen zu Tankboden/-decke in cm. */
+const CLIP_CLEARANCE = 0.08;
 
 /** Leicht verkleinerter Umriss, damit das Wasser nicht mit den Wänden flimmert. */
 function createShape(outline, inset = 0.06) {
@@ -106,8 +108,10 @@ export function addWaterTank(object, potMaterial) {
   // Clipping-Ebenen arbeiten in Weltkoordinaten: CAD-X bleibt X, CAD-Z wird Y.
   object.updateMatrixWorld(true);
   const windowX = object.localToWorld(new THREE.Vector3(TANK.windowFromX, 0, 0)).x;
-  const bottomY = object.localToWorld(new THREE.Vector3(0, 0, TANK.floor)).y;
-  const topY = object.localToWorld(new THREE.Vector3(0, 0, TANK.ceiling)).y;
+  // Die Ebenen liegen bewusst knapp neben Tankboden und Tankdecke: Flächen, die
+  // genau auf einer Clipping-Ebene liegen, flackern sonst beim Drehen.
+  const bottomY = object.localToWorld(new THREE.Vector3(0, 0, TANK.floor - CLIP_CLEARANCE)).y;
+  const topY = object.localToWorld(new THREE.Vector3(0, 0, TANK.ceiling - CLIP_CLEARANCE)).y;
 
   // Matt: weggeschnitten wird nur, was rechts UND zwischen Boden und Decke liegt.
   potMaterial.clippingPlanes = [
