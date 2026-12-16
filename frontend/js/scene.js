@@ -39,6 +39,8 @@ export function createScene() {
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  // Für das Sichtfenster am Wassertank (Clipping einzelner Materialien).
+  renderer.localClippingEnabled = true;
   renderer.setSize(width(), height());
   stage.appendChild(renderer.domElement);
 

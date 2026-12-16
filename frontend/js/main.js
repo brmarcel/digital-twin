@@ -21,6 +21,7 @@ setupTheme(setSceneTheme);
 let plantPot = null;
 let plantModel = null;
 let lastMoisture = null;
+let lastWaterPercent = null;
 let plantVitality = 1;
 
 // Platz über dem Topf, der für die Pflanze reserviert wird (Anteil der Topfhöhe).
@@ -409,6 +410,8 @@ const connection = createMqtt({
   },
   onWaterLevel: level => {
     dashboard.showWaterLevel(level);
+    lastWaterPercent = level?.valid ? level.percent : null;
+    plantPot?.updateWaterLevel(lastWaterPercent);
     // Speichern übernimmt jetzt 24/7 die Supabase Edge Function via EMQX Webhook
   },
   onAirHumidity: value => {
@@ -462,6 +465,7 @@ try {
   plantModel.setVitality(plantVitality);
   frameScene();
   if (lastMoisture !== null) plantPot.updateMoisture(lastMoisture);
+  if (lastWaterPercent !== null) plantPot.updateWaterLevel(lastWaterPercent);
   dashboard.showModelStatus(`3D-Modell geladen (${plantPot.meshCount} Mesh${plantPot.meshCount === 1 ? '' : 'es'}).`);
 } catch (error) {
   console.error('3D-Modell konnte nicht geladen werden:', error);

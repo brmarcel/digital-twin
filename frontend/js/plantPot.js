@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { addWaterTank } from './waterTank.js';
 
 const MODEL_URL = './models/plant-pot-model.obj';
 const DISPLAY_SIZE = 3;
@@ -30,8 +31,9 @@ const CAD = Object.freeze({
  *   size: THREE.Vector3,
  *   meshCount: number,
  *   soil: {x: number, y: number, z: number, radius: number},
- *   updateMoisture: (value: number) => void
- * }>} Modellinformationen, Lage der Erdoberfläche und eine Funktion zum Aktualisieren der Erdfarbe.
+ *   updateMoisture: (value: number) => void,
+ *   updateWaterLevel: (percent: number | null) => void
+ * }>} Modellinformationen, Lage der Erdoberfläche sowie Funktionen für Erdfarbe und Wasserstand.
  * @throws {Error} Falls die OBJ-Datei nicht geladen werden kann oder leer ist.
  */
 export async function createPlantPot(scene) {
@@ -72,6 +74,9 @@ export async function createPlantPot(scene) {
   object.position.copy(center).multiplyScalar(-scale);
   object.updateMatrixWorld(true);
   scene.add(object);
+
+  // Sichtfenster und Wasserkörper im Tank.
+  const waterTank = addWaterTank(object, potMaterial);
 
   const worldBox = new THREE.Box3().setFromObject(object);
   const worldSize = worldBox.getSize(new THREE.Vector3());
@@ -120,6 +125,7 @@ export async function createPlantPot(scene) {
     size: size.multiplyScalar(scale),
     meshCount,
     soil: { x: soilX, y: soilY, z: soilZ, radius: soilRadius },
-    updateMoisture
+    updateMoisture,
+    updateWaterLevel: waterTank.updateWaterLevel
   };
 }
