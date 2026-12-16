@@ -248,12 +248,15 @@ button.panel-icon:hover { border-color: var(--green); color: var(--green); }
 .metric-heading h3 { font-size: 12px; line-height: 1.3; font-weight: 640; margin: 0; }
 .metric-icon { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 9px; flex: 0 0 auto; }
 .moisture-icon { color: var(--green); background: var(--moisture-icon-bg); }
+.air-humidity-icon { color: var(--blue); background: var(--water-icon-bg); }
+.air-temperature-icon { color: var(--amber); background: var(--badge-idle-bg); }
 .water-icon { color: var(--blue); background: var(--water-icon-bg); }
 .metric-number { font-variant-numeric: tabular-nums; font-size: 38px; letter-spacing: -1.4px; font-weight: 700; line-height: 1.2; margin: 20px 0 13px; }
 .metric-number span { color: var(--muted); font-size: 22px; font-weight: 550; letter-spacing: -.2px; }
 .progress-track { height: 7px; background: var(--progress-bg); border-radius: 999px; overflow: hidden; }
 .progress-fill { height: 100%; width: 0; border-radius: 999px; transition: width 350ms ease, background-color 250ms ease; }
 .moisture-track .progress-fill { background: var(--green); }
+.air-humidity-track .progress-fill { background: var(--blue); }
 .water-track .progress-fill { background: var(--blue); }
 .water-track.warning .progress-fill { background: var(--amber); }
 .water-track.critical .progress-fill { background: var(--red); }

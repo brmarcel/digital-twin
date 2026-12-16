@@ -168,6 +168,31 @@
           <div id="moisture-state" class="metric-detail">Warte auf Messwerte</div>
         </section>
 
+        <section class="metric-card air-humidity-card" aria-labelledby="air-humidity-title">
+          <div class="metric-card-top">
+            <div class="metric-heading">
+              <span class="metric-icon air-humidity-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3C9.2 7.1 6.5 10 6.5 14a5.5 5.5 0 0 0 11 0C17.5 10 14.8 7.1 12 3Z"/><path d="M9.5 15.5c.3 1 1.1 1.7 2.5 1.9"/></svg></span>
+              <h3 id="air-humidity-title">Luftfeuchtigkeit</h3>
+            </div>
+          </div>
+          <div class="metric-number" id="air-humidity" aria-live="polite">– <span>%</span></div>
+          <div class="progress-track air-humidity-track" id="air-humidity-progress" role="progressbar" aria-label="Luftfeuchtigkeit" aria-valuemin="0" aria-valuemax="100" aria-valuetext="Keine Messdaten">
+            <div class="progress-fill" id="air-humidity-fill"></div>
+          </div>
+          <div id="air-humidity-state" class="metric-detail">Warte auf Messwerte</div>
+        </section>
+
+        <section class="metric-card air-temperature-card" aria-labelledby="air-temperature-title">
+          <div class="metric-card-top">
+            <div class="metric-heading">
+              <span class="metric-icon air-temperature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V5a3 3 0 0 0-6 0v9.76a5 5 0 1 0 6 0Z"/><path d="M11 8v9"/></svg></span>
+              <h3 id="air-temperature-title">Temperatur</h3>
+            </div>
+          </div>
+          <div class="metric-number" id="air-temperature" aria-live="polite">– <span>°C</span></div>
+          <div id="air-temperature-state" class="metric-detail">Warte auf Messwerte</div>
+        </section>
+
         <section class="metric-card water-card metric-card-clickable" data-open-history="water" role="button" tabindex="0" aria-labelledby="water-title">
           <div class="metric-card-top">
             <div class="metric-heading">

@@ -7,6 +7,8 @@
 import mqtt from 'mqtt';
 import { PUMP_TOPICS, parsePumpState, validatePumpConfig } from './pump.js';
 import { WATER_LEVEL_TOPIC, parseWaterLevel } from './waterLevel.js';
+import { AIR_HUMIDITY_TOPIC, parseAirHumidity } from './airHumidity.js';
+import { AIR_TEMPERATURE_TOPIC, parseAirTemperature } from './airTemperature.js';
 
 const MOISTURE_TOPIC = 'plantpot/01/moisture';
 const MQTT_PORT = 8084;
@@ -16,6 +18,8 @@ const HOSTNAME_PATTERN = /^[a-zA-Z0-9.-]+$/;
 const SUBSCRIPTION_TOPICS = [
   MOISTURE_TOPIC,
   WATER_LEVEL_TOPIC,
+  AIR_HUMIDITY_TOPIC,
+  AIR_TEMPERATURE_TOPIC,
   PUMP_TOPICS.availability,
   PUMP_TOPICS.state,
   PUMP_TOPICS.configState
@@ -27,6 +31,8 @@ const SUBSCRIPTION_TOPICS = [
  * @param {Object} callbacks - Rückmeldungen an die Anwendung.
  * @param {(value: number) => void} callbacks.onMoisture - Empfangener Feuchtigkeitswert.
  * @param {(level: object) => void} callbacks.onWaterLevel - Validierter Wasservorrat oder Fehlerzustand.
+ * @param {(humidity: number | null) => void} callbacks.onAirHumidity - Relative Luftfeuchtigkeit oder null bei ungültigen Daten.
+ * @param {(temperature: number | null) => void} callbacks.onAirTemperature - Umgebungstemperatur in °C.
  * @param {(message: string, connected?: boolean) => void} callbacks.onStatus - Verbindungsstatus.
  * @param {(connected: boolean) => void} callbacks.onConnectionChange - MQTT-Verbindungswechsel.
  * @param {(status: 'online'|'offline'|'unknown') => void} callbacks.onPumpAvailability - Gerätestatus.
@@ -36,7 +42,7 @@ const SUBSCRIPTION_TOPICS = [
  *            stopPump: Function, setPumpMode: Function, setPumpConfig: Function}}
  */
 export function createMqtt({
-  onMoisture, onWaterLevel, onStatus, onConnectionChange,
+  onMoisture, onWaterLevel, onAirHumidity, onAirTemperature, onStatus, onConnectionChange,
   onPumpAvailability, onPumpState, onPumpConfig
 }) {
   let client = null;
@@ -72,6 +78,12 @@ export function createMqtt({
       } else if (topic === WATER_LEVEL_TOPIC) {
         onWaterLevel(parseWaterLevel(data));
         onStatus(`● MQTT verbunden · letzter Empfang ${new Date().toLocaleTimeString('de-DE')}`, true);
+      } else if (topic === AIR_HUMIDITY_TOPIC) {
+        onAirHumidity(parseAirHumidity(data));
+        onStatus(`● MQTT verbunden · letzter Empfang ${new Date().toLocaleTimeString('de-DE')}`, true);
+      } else if (topic === AIR_TEMPERATURE_TOPIC) {
+        onAirTemperature(parseAirTemperature(data));
+        onStatus(`● MQTT verbunden · letzter Empfang ${new Date().toLocaleTimeString('de-DE')}`, true);
       } else if (topic === PUMP_TOPICS.state) {
         const state = parsePumpState(data);
         if (state) onPumpState(state);
@@ -84,6 +96,8 @@ export function createMqtt({
       }
     } catch (error) {
       if (topic === WATER_LEVEL_TOPIC) onWaterLevel({ valid: false, reason: 'invalid' });
+      if (topic === AIR_HUMIDITY_TOPIC) onAirHumidity(null);
+      if (topic === AIR_TEMPERATURE_TOPIC) onAirTemperature(null);
       console.warn(`Ungültige MQTT-Nachricht auf ${topic}:`, error);
     }
   }

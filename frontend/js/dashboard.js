@@ -25,6 +25,12 @@ export function createDashboard({
   const moistureFill = get('moisture-fill');
   const moistureProgress = get('moisture-progress');
   const moistureState = get('moisture-state');
+  const airHumidityElement = get('air-humidity');
+  const airHumidityFill = get('air-humidity-fill');
+  const airHumidityProgress = get('air-humidity-progress');
+  const airHumidityState = get('air-humidity-state');
+  const airTemperatureElement = get('air-temperature');
+  const airTemperatureState = get('air-temperature-state');
   const waterElement = get('water-level');
   const waterFill = get('water-fill');
   const waterProgress = get('water-progress');
@@ -68,6 +74,8 @@ export function createDashboard({
   let expectedConfig = null;
   let lastWaterReceivedAt = null;
   let lastMoistureReceivedAt = null;
+  let lastAirHumidityReceivedAt = null;
+  let lastAirTemperatureReceivedAt = null;
   let lastSubmittedHost = '';
 
   /** Öffnet/schließt das kleine Header-Panel, ohne Verbindungen zu verändern. */
@@ -105,6 +113,29 @@ export function createDashboard({
     moistureState.textContent = message;
   }
 
+  /** Stellt fehlende oder ungültige Luftfeuchtigkeitswerte als unbekannt dar. */
+  function resetAirHumidity(reason = 'waiting') {
+    lastAirHumidityReceivedAt = null;
+    airHumidityElement.firstChild.nodeValue = '– ';
+    airHumidityFill.style.width = '0%';
+    airHumidityProgress.removeAttribute('aria-valuenow');
+    const message = reason === 'stale' ? 'Keine aktuellen Messwerte' :
+      reason === 'offline' ? 'Aktuell keine Messdaten' :
+      reason === 'invalid' ? 'Ungültige Sensordaten' : 'Warte auf Messwerte';
+    airHumidityProgress.setAttribute('aria-valuetext', message);
+    airHumidityState.textContent = message;
+  }
+
+  /** Stellt fehlende oder ungültige Temperaturwerte als unbekannt dar. */
+  function resetAirTemperature(reason = 'waiting') {
+    lastAirTemperatureReceivedAt = null;
+    airTemperatureElement.firstChild.nodeValue = '– ';
+    const message = reason === 'stale' ? 'Keine aktuellen Messwerte' :
+      reason === 'offline' ? 'Aktuell keine Messdaten' :
+      reason === 'invalid' ? 'Ungültige Sensordaten' : 'Warte auf Messwerte';
+    airTemperatureState.textContent = message;
+  }
+
   /** Ungültige Wasserdaten dürfen nicht wie ein leerer Tank aussehen. */
   function resetWater(reason = 'waiting') {
     lastWaterReceivedAt = null;
@@ -134,6 +165,12 @@ export function createDashboard({
     }
     if (lastMoistureReceivedAt !== null && now - lastMoistureReceivedAt > WATER_STALE_AFTER_MS) {
       resetMoisture('stale');
+    }
+    if (lastAirHumidityReceivedAt !== null && now - lastAirHumidityReceivedAt > WATER_STALE_AFTER_MS) {
+      resetAirHumidity('stale');
+    }
+    if (lastAirTemperatureReceivedAt !== null && now - lastAirTemperatureReceivedAt > WATER_STALE_AFTER_MS) {
+      resetAirTemperature('stale');
     }
   }, 10_000);
 
@@ -236,6 +273,33 @@ export function createDashboard({
       moistureState.textContent = 'Messwert aktuell';
     },
 
+    /** @param {number | null} value - Relative Luftfeuchtigkeit in Prozent. */
+    showAirHumidity(value) {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100) {
+        resetAirHumidity('invalid');
+        return;
+      }
+
+      lastAirHumidityReceivedAt = Date.now();
+      const rounded = Math.round(value);
+      airHumidityElement.firstChild.nodeValue = `${rounded} `;
+      airHumidityFill.style.width = `${value}%`;
+      airHumidityProgress.setAttribute('aria-valuenow', String(rounded));
+      airHumidityProgress.setAttribute('aria-valuetext', `${rounded} Prozent`);
+      airHumidityState.textContent = 'Messwert aktuell';
+    },
+
+    /** @param {number | null} value - Umgebungstemperatur in °C. */
+    showAirTemperature(value) {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < -40 || value > 85) {
+        resetAirTemperature('invalid');
+        return;
+      }
+      lastAirTemperatureReceivedAt = Date.now();
+      airTemperatureElement.firstChild.nodeValue = `${value.toFixed(1)} `;
+      airTemperatureState.textContent = 'Messwert aktuell';
+    },
+
     /**
      * @param {{valid: boolean, volumeMl?: number, percent?: number, reason?: string}} level
      *   Vom ESP32 gemessener Wasservorrat (bereits validiert).
@@ -302,6 +366,8 @@ export function createDashboard({
       // Bei Verbindungsabbruch geöffnetes Panel nicht automatisch schließen.
 
       resetMoisture(connected ? 'waiting' : 'offline');
+      resetAirHumidity(connected ? 'waiting' : 'offline');
+      resetAirTemperature(connected ? 'waiting' : 'offline');
       resetWater(connected ? 'waiting' : 'offline');
       updateControls();
     },
@@ -315,6 +381,8 @@ export function createDashboard({
       availabilityElement.classList.toggle('offline', availability === 'offline');
       if (availability === 'offline') {
         resetMoisture('offline');
+        resetAirHumidity('offline');
+        resetAirTemperature('offline');
         resetWater('offline');
       }
       if (!pumpAvailable) {

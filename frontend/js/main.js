@@ -355,6 +355,8 @@ const connection = createMqtt({
     dashboard.showWaterLevel(level);
     // Speichern übernimmt jetzt 24/7 die Supabase Edge Function via EMQX Webhook
   },
+  onAirHumidity: value => dashboard.showAirHumidity(value),
+  onAirTemperature: value => dashboard.showAirTemperature(value),
   onStatus: (message, connected) => dashboard.showStatus(message, connected),
   // ... Rest bleibt unverändert
   onConnectionChange: connected => dashboard.showConnected(connected),
