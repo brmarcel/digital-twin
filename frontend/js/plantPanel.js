@@ -5,13 +5,13 @@
  */
 import { PLANTS, PLANT_STORAGE_KEY, rateValue, forecastWatering } from './plants.js';
 
-const UNITS = {
+const SCALES = {
   moisture: { min: 0, max: 100, unit: '%', digits: 0 },
   temperature: { min: 0, max: 40, unit: '°C', digits: 1 },
   airHumidity: { min: 0, max: 100, unit: '%', digits: 0 }
 };
 
-const BADGE_TEXT = {
+const STATUS_TEXT = {
   moisture: { ok: 'Optimal', low: 'Zu trocken', high: 'Zu nass', critical: 'Zu trocken', none: 'Keine Daten' },
   temperature: { ok: 'Optimal', low: 'Zu kühl', high: 'Zu warm', critical: 'Zu kalt', none: 'Keine Daten' },
   airHumidity: { ok: 'Optimal', low: 'Zu trocken', high: 'Zu feucht', critical: 'Zu trocken', none: 'Keine Daten' }
@@ -93,19 +93,24 @@ export function createPlantPanel({ onSpeciesChange, onVitalityChange, onVisibili
   function renderRow(key, profile) {
     const row = content.querySelector(`[data-target="${key}"]`);
     const range = profile[key];
-    const scale = UNITS[key];
+    const scale = SCALES[key];
     const value = readings[key];
     const rating = rateValue(value, range);
 
     row.querySelector('[data-role="range"]').textContent =
-      `Soll ${formatNumber(range.min, 0)}–${formatNumber(range.max, 0)} ${scale.unit}`;
-    row.querySelector('[data-role="current"]').textContent =
-      value === null ? '–' : `${formatNumber(value, scale.digits)} ${scale.unit}`;
+      `${formatNumber(range.min, 0)}–${formatNumber(range.max, 0)} ${scale.unit}`;
 
-    const badge = row.querySelector('[data-role="badge"]');
-    badge.textContent = BADGE_TEXT[key][rating];
-    badge.dataset.state = rating;
-
+    // Skala: grüner Sollbereich, roter Punkt für den aktuellen Messwert.
+    const toPct = v => Math.max(0, Math.min(100, ((v - scale.min) / (scale.max - scale.min)) * 100));
+    const band = row.querySelector('.target-band');
+    band.style.left = `${toPct(range.min)}%`;
+    band.style.width = `${toPct(range.max) - toPct(range.min)}%`;
+    const marker = row.querySelector('.target-marker');
+    marker.hidden = value === null;
+    if (value !== null) marker.style.left = `${toPct(value)}%`;
+    row.querySelector('[data-role="scale"]').setAttribute('aria-label', value === null
+      ? 'Keine Messdaten'
+      : `Aktuell ${formatNumber(value, scale.digits)} ${scale.unit}, ${STATUS_TEXT[key][rating]}`);
   }
 
   function renderForecast(profile) {
