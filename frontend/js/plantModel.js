@@ -38,6 +38,8 @@ function createRandom(seed) {
  * @param {number} [o.droop=0.18] - Absenkung der Spitze (relativ zur Länge).
  * @param {number} [o.teeth=0] - Anzahl Zähne pro Blattseite.
  * @param {number} [o.toothDepth=0] - Zahntiefe (relativ zur halben Breite).
+ * @param {number} [o.veins=0] - Anzahl Seitennerven pro Blattseite (heller abgesetzt).
+ * @param {number} [o.pucker=0] - Leichte Wölbung zwischen den Nerven (relativ zur Breite).
  * @param {THREE.Color} o.center - Farbe an der Mittelrippe.
  * @param {THREE.Color} o.edge - Farbe am Rand.
  * @returns {THREE.BufferGeometry}
@@ -45,9 +47,10 @@ function createRandom(seed) {
 function createLeafGeometry(o) {
   const {
     length, width, base = 0.6, tip = 1.1, dome = 0.2, crease = 0.05, arch = 0.08,
-    droop = 0.18, teeth = 0, toothDepth = 0, center, edge
+    droop = 0.18, teeth = 0, toothDepth = 0, veins = 0, pucker = 0, center, edge
   } = o;
-  const geometry = new THREE.PlaneGeometry(1, 1, 10, 20);
+  const geometry = new THREE.PlaneGeometry(1, 1, veins ? 18 : 10, veins ? 32 : 20);
+  const vein = edge.clone().lerp(new THREE.Color(0xd8f0b0), 0.55);
   const position = geometry.attributes.position;
   const colors = new Float32Array(position.count * 3);
   const widest = base / (base + tip);
@@ -71,9 +74,15 @@ function createLeafGeometry(o) {
       - crease * width * (1 - side) * profile * 0.5
       + arch * length * Math.sin(Math.PI * along)
       - droop * length * along * along;
-    position.setXYZ(i, x, y, z);
+    // Seitennerven laufen schräg von der Mittelrippe zum Rand.
+    const veinPhase = (along * veins - side * 0.9 + 10) % 1;
+    const bump = veins ? Math.sin(veinPhase * Math.PI) : 0;
+    position.setXYZ(i, x, y + pucker * width * bump * profile * side, z);
 
     color.copy(center).lerp(edge, Math.min(1, side * 0.9 + along * 0.15));
+    if (veins) {
+      if (side < 0.06) color.lerp(vein, 0.7);
+    }
     colors.set([color.r, color.g, color.b], i * 3);
   }
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -108,7 +117,7 @@ function createStem(curve, radiusBottom, radiusTop, material) {
  * Hängt ein Blatt so an, dass es um `azimuth` gedreht nach außen zeigt und um
  * `elevation` angehoben ist. Die Neigung lässt sich später für das Welken ändern.
  */
-function attachLeaf(parent, geometry, material, position, azimuth, elevation, leaves, roll = 0) {
+function attachLeaf(parent, geometry, material, position, azimuth, elevation, leaves, roll = 0, petiole = null) {
   const yaw = new THREE.Group();
   yaw.position.copy(position);
   yaw.rotation.y = azimuth;
@@ -118,6 +127,14 @@ function attachLeaf(parent, geometry, material, position, azimuth, elevation, le
   const mesh = new THREE.Mesh(geometry, material);
   mesh.rotation.z = roll;
   pitch.add(mesh);
+  if (petiole) {
+    // Kurzer Blattstiel zwischen Knoten und Blattgrund.
+    const stalk = new THREE.Mesh(petiole.geometry, petiole.material);
+    stalk.rotation.x = Math.PI / 2;
+    stalk.position.z = petiole.length / 2;
+    pitch.add(stalk);
+    mesh.position.z = petiole.length * 0.9;
+  }
   yaw.add(pitch);
   parent.add(yaw);
   leaves.push(pitch);
@@ -144,14 +161,14 @@ function buildBasil(r) {
   });
   const stemMaterial = new THREE.MeshStandardMaterial({ color: 0x7aa84e, roughness: 0.6 });
 
-  const mature = { center: new THREE.Color(0x3f9130), edge: new THREE.Color(0x22621c) };
+  const mature = { center: new THREE.Color(0x3d8a30), edge: new THREE.Color(0x245d1e) };
   const young = { center: new THREE.Color(0x86cc5c), edge: new THREE.Color(0x4f9f36) };
 
   /** Basilikumblatt: breit-eiförmig, leicht gezähnt, nach unten gewölbt. */
   function basilLeaf(size, colors, dome = 0.3) {
     return createLeafGeometry({
-      length: size, width: size * 0.8, base: 0.5, tip: 0.85, dome, crease: 0.1,
-      arch: 0.14, droop: 0.24, teeth: 7, toothDepth: 0.03, ...colors
+      length: size, width: size * 0.78, base: 0.5, tip: 0.9, dome, crease: 0.12,
+      arch: 0.14, droop: 0.24, teeth: 8, toothDepth: 0.012, veins: 6, pucker: 0.03, ...colors
     });
   }
 
@@ -178,14 +195,20 @@ function buildBasil(r) {
     for (let n = 0; n < nodes; n++) {
       const progress = nodes === 1 ? 1 : n / (nodes - 1);
       // Internodien werden nach oben kürzer.
-      const t = 0.22 + 0.68 * (1 - Math.pow(1 - progress, 1.4));
+      // Unterer Stängelabschnitt bleibt blattlos, damit die Pflanze über der Erde steht.
+      const t = (nodes === 1 ? 0.6 : 0.46) + 0.46 * (1 - Math.pow(1 - progress, 1.4));
       const point = curve.getPointAt(t);
       const size = r * leafScale * (0.74 - 0.32 * progress) * (0.9 + random() * 0.2);
       const colors = progress > 0.7 ? young : mature;
-      const elevation = -0.08 + progress * 0.5 + random() * 0.1;
+      const elevation = 0.14 + progress * 0.45 + random() * 0.1;
       const geometry = basilLeaf(size, colors);
-      attachLeaf(group, geometry, leafMaterial, point, az + (random() - 0.5) * 0.25, elevation, leaves, (random() - 0.5) * 0.3);
-      attachLeaf(group, geometry, leafMaterial, point, az + Math.PI + (random() - 0.5) * 0.25, elevation, leaves, (random() - 0.5) * 0.3);
+      const petiole = {
+        length: size * 0.22,
+        geometry: new THREE.CylinderGeometry(r * 0.008, r * 0.011, size * 0.22, 5),
+        material: stemMaterial
+      };
+      attachLeaf(group, geometry, leafMaterial, point, az + (random() - 0.5) * 0.25, elevation, leaves, (random() - 0.5) * 0.3, petiole);
+      attachLeaf(group, geometry, leafMaterial, point, az + Math.PI + (random() - 0.5) * 0.25, elevation, leaves, (random() - 0.5) * 0.3, petiole);
 
       // Seitentriebe aus den Blattachseln.
       if (branchAt.includes(n)) {
@@ -200,11 +223,11 @@ function buildBasil(r) {
   }
 
   const shoots = [
-    { angle: 0.2, offset: 0.06, length: 1.15, tilt: 0.1, branch: [0, 1] },
-    { angle: 1.5, offset: 0.18, length: 0.95, tilt: 0.38, branch: [1] },
-    { angle: 2.8, offset: 0.16, length: 1.0, tilt: 0.34, branch: [0] },
-    { angle: 4.1, offset: 0.17, length: 0.9, tilt: 0.4, branch: [1] },
-    { angle: 5.3, offset: 0.15, length: 1.0, tilt: 0.36, branch: [0] }
+    { angle: 0.2, offset: 0.05, length: 1.4, tilt: 0.1, branch: [0, 1] },
+    { angle: 1.5, offset: 0.14, length: 1.2, tilt: 0.34, branch: [1] },
+    { angle: 2.8, offset: 0.12, length: 1.25, tilt: 0.3, branch: [0] },
+    { angle: 4.1, offset: 0.13, length: 1.15, tilt: 0.36, branch: [1] },
+    { angle: 5.3, offset: 0.12, length: 1.25, tilt: 0.32, branch: [0] }
   ];
   for (const shoot of shoots) {
     const dir = new THREE.Vector3(Math.sin(shoot.angle), 0, Math.cos(shoot.angle));

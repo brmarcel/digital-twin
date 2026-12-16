@@ -5,7 +5,7 @@
  */
 import { PLANTS, PLANT_STORAGE_KEY, rateValue, forecastWatering } from './plants.js';
 
-const SCALES = {
+const UNITS = {
   moisture: { min: 0, max: 100, unit: '%', digits: 0 },
   temperature: { min: 0, max: 40, unit: '°C', digits: 1 },
   airHumidity: { min: 0, max: 100, unit: '%', digits: 0 }
@@ -93,7 +93,7 @@ export function createPlantPanel({ onSpeciesChange, onVitalityChange, onVisibili
   function renderRow(key, profile) {
     const row = content.querySelector(`[data-target="${key}"]`);
     const range = profile[key];
-    const scale = SCALES[key];
+    const scale = UNITS[key];
     const value = readings[key];
     const rating = rateValue(value, range);
 
@@ -106,17 +106,6 @@ export function createPlantPanel({ onSpeciesChange, onVitalityChange, onVisibili
     badge.textContent = BADGE_TEXT[key][rating];
     badge.dataset.state = rating;
 
-    const span = scale.max - scale.min;
-    const toPct = v => Math.max(0, Math.min(100, ((v - scale.min) / span) * 100));
-    const band = row.querySelector('.target-band');
-    band.style.left = `${toPct(range.min)}%`;
-    band.style.width = `${toPct(range.max) - toPct(range.min)}%`;
-    const marker = row.querySelector('.target-marker');
-    marker.hidden = value === null;
-    if (value !== null) {
-      marker.style.left = `${toPct(value)}%`;
-      marker.dataset.state = rating;
-    }
   }
 
   function renderForecast(profile) {
@@ -125,19 +114,19 @@ export function createPlantPanel({ onSpeciesChange, onVitalityChange, onVisibili
     switch (result.state) {
       case 'now':
         forecast.textContent = 'Jetzt gießen';
-        forecastDetail.textContent = `Bodenfeuchte liegt unter ${profile.moisture.min} %.`;
+        forecastDetail.textContent = `unter ${profile.moisture.min} %`;
         break;
       case 'forecast':
         forecast.textContent = formatDuration(result.hours);
-        forecastDetail.textContent = `Geschätzt aus dem Feuchteverlauf, bis ${profile.moisture.min} % erreicht sind.`;
+        forecastDetail.textContent = 'aus Feuchteverlauf';
         break;
       case 'stable':
-        forecast.textContent = 'Kein Bedarf absehbar';
-        forecastDetail.textContent = 'Die Bodenfeuchte sinkt derzeit kaum.';
+        forecast.textContent = 'Nicht absehbar';
+        forecastDetail.textContent = 'Feuchte stabil';
         break;
       default:
-        forecast.textContent = 'Noch unbekannt';
-        forecastDetail.textContent = 'Braucht mindestens 1 Std. Feuchteverlauf.';
+        forecast.textContent = 'Noch offen';
+        forecastDetail.textContent = 'braucht 1 Std. Verlauf';
     }
   }
 
@@ -177,7 +166,7 @@ export function createPlantPanel({ onSpeciesChange, onVitalityChange, onVisibili
     renderRow('temperature', profile);
     renderRow('airHumidity', profile);
     renderForecast(profile);
-    light.textContent = `${profile.lightHours.min}–${profile.lightHours.max} Std. Sonne`;
+    light.textContent = `${profile.lightHours.min}–${profile.lightHours.max} Std.`;
     note.textContent = profile.note;
     applyButton.textContent = `Automatische Bewässerung auf ${recommendedThreshold(profile)} % setzen`;
     updateVitality(profile);
@@ -227,7 +216,7 @@ export function createPlantPanel({ onSpeciesChange, onVitalityChange, onVisibili
     if (!species || !thresholdInput) return;
     thresholdInput.value = String(recommendedThreshold(PLANTS[species]));
     thresholdInput.dispatchEvent(new Event('input', { bubbles: true }));
-    applyButton.textContent = 'Übernommen – rechts unter „Einstellungen speichern“ senden';
+    applyButton.textContent = 'Übernommen, rechts noch speichern';
   });
 
   function addSample(time, value) {

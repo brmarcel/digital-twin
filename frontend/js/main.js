@@ -25,7 +25,7 @@ let plantVitality = 1;
 
 // Platz über dem Topf, der für die Pflanze reserviert wird (Anteil der Topfhöhe).
 // Die Kamera wird nur einmal ausgerichtet: Der Topf bleibt beim Pflanzenwechsel gleich groß.
-const PLANT_HEADROOM = 0.75;
+const PLANT_HEADROOM = 0.8;
 
 /** Richtet die Kamera auf den Topf samt fest reserviertem Platz für die Pflanze aus. */
 function frameScene() {
@@ -55,17 +55,19 @@ const plantPanel = createPlantPanel({
 const targetPanel = document.getElementById('target-panel');
 const sceneStage = document.getElementById('scene-stage');
 const viewerBottom = document.querySelector('.viewer-bottom');
+const viewerTop = document.querySelector('.viewer-top');
 function updateSceneInsets() {
-  if (!targetPanel || !sceneStage || !viewerBottom) return;
+  if (!targetPanel || !sceneStage || !viewerBottom || !viewerTop) return;
   const stageRect = sceneStage.getBoundingClientRect();
   const panelRect = targetPanel.getBoundingClientRect();
   const overlay = !targetPanel.hidden && getComputedStyle(targetPanel).position === 'absolute';
   setInsets({
     right: overlay ? stageRect.right - panelRect.left : 0,
-    bottom: stageRect.bottom - viewerBottom.getBoundingClientRect().top
+    bottom: stageRect.bottom - viewerBottom.getBoundingClientRect().top,
+    top: viewerTop.getBoundingClientRect().bottom - stageRect.top
   });
 }
-if (targetPanel && sceneStage && viewerBottom) {
+if (targetPanel && sceneStage && viewerBottom && viewerTop) {
   const insetObserver = new ResizeObserver(updateSceneInsets);
   [sceneStage, targetPanel, viewerBottom].forEach(element => insetObserver.observe(element));
 }

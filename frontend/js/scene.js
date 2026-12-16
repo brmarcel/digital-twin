@@ -11,6 +11,9 @@ const GRID_SIZE = 10;
 const GRID_DIVISIONS = 20;
 const GRID_HEIGHT = -1.0;
 const BOTTOM_LIGHT_INTENSITY = 1.0;
+// Blickrichtung der Startansicht und Rand um das eingepasste Modell (1 = randlos).
+const VIEW_DIRECTION = new THREE.Vector3(0.75, 0.55, 1).normalize();
+const FRAME_MARGIN = 1.04;
 
 /**
  * Erstellt die 3D-Szene und startet die Render-Schleife.
@@ -19,7 +22,7 @@ const BOTTOM_LIGHT_INTENSITY = 1.0;
  *   scene: THREE.Scene,
  *   frameModel: (size: THREE.Vector3, center?: THREE.Vector3) => void,
  *   setTheme: (theme: string) => void,
- *   setInsets: (insets: {right?: number, bottom?: number}) => void
+ *   setInsets: (insets: {right?: number, bottom?: number, top?: number}) => void
  * }} Die Szene, Kameraausrichtung, Theme-Umschaltung und Platzbedarf von Overlays.
  */
 export function createScene() {
@@ -68,6 +71,7 @@ export function createScene() {
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
+  let lastFrame = null;
 
   /**
    * Passt die Kamera an die bereits zentrierte, skalierte Modellgröße an.
@@ -77,10 +81,38 @@ export function createScene() {
    * @returns {void}
    */
   function frameModel(size, center = new THREE.Vector3()) {
+    lastFrame = { size: size.clone(), center: center.clone() };
     const radius = size.length() * 0.5;
-    const distance = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov * 0.5)) * 1.08;
 
-    camera.position.set(center.x + distance * 0.75, center.y + distance * 0.55, center.z + distance);
+    // Exakte Einpassung: Alle Ecken der Box müssen in die von Overlays freie
+    // Bildfläche passen, egal ob sie durch Höhe oder Breite begrenzt ist.
+    const w = width();
+    const h = height();
+    const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+    const tanVFree = tanV * Math.max(0.2, (h - insets.top - insets.bottom) / h);
+    const tanHFree = tanV * (w / h) * Math.max(0.2, (w - insets.right) / w);
+
+    const back = VIEW_DIRECTION.clone();             // vom Modell zur Kamera
+    const right = new THREE.Vector3().crossVectors(THREE.Object3D.DEFAULT_UP, back).normalize();
+    const up = new THREE.Vector3().crossVectors(back, right);
+    let distance = 0;
+    const corner = new THREE.Vector3();
+    for (let i = 0; i < 8; i++) {
+      corner.set(
+        (i & 1 ? 0.5 : -0.5) * size.x,
+        (i & 2 ? 0.5 : -0.5) * size.y,
+        (i & 4 ? 0.5 : -0.5) * size.z
+      );
+      const depth = corner.dot(back);
+      distance = Math.max(
+        distance,
+        depth + Math.abs(corner.dot(right)) / tanHFree,
+        depth + Math.abs(corner.dot(up)) / tanVFree
+      );
+    }
+    distance *= FRAME_MARGIN;
+
+    camera.position.copy(center).addScaledVector(back, distance);
     camera.near = 0.01;
     camera.far = distance * 20;
     camera.updateProjectionMatrix();
@@ -93,7 +125,7 @@ export function createScene() {
 
   // Die 3D-Bühne ist nicht mehr das komplette Browserfenster.
   // ResizeObserver berücksichtigt auch responsive Dashboard-Layoutwechsel.
-  const insets = { right: 0, bottom: 0 };
+  const insets = { right: 0, bottom: 0, top: 0 };
 
   /**
    * Verschiebt die Bildmitte nach links bzw. oben, damit Overlays rechts
@@ -104,25 +136,37 @@ export function createScene() {
     const h = height();
     camera.aspect = w / h;
     const x = insets.right < w * 0.6 ? insets.right / 2 : 0;
-    const y = insets.bottom < h * 0.5 ? insets.bottom / 2 : 0;
-    if (x > 0 || y > 0) camera.setViewOffset(w, h, x, y, w, h);
+    const y = insets.bottom + insets.top < h * 0.6 ? (insets.bottom - insets.top) / 2 : 0;
+    if (x !== 0 || y !== 0) camera.setViewOffset(w, h, x, y, w, h);
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
   }
 
   /**
-   * @param {{right?: number, bottom?: number}} values - Von Overlays belegte Pixel am rechten bzw. unteren Rand.
+   * @param {{right?: number, bottom?: number, top?: number}} values - Von Overlays belegte Pixel am rechten, unteren bzw. oberen Rand.
    * @returns {void}
    */
-  function setInsets({ right = 0, bottom = 0 }) {
-    insets.right = Math.max(0, right);
-    insets.bottom = Math.max(0, bottom);
+  function setInsets({ right = 0, bottom = 0, top = 0 }) {
+    const next = {
+      right: Math.max(0, Math.round(right)),
+      bottom: Math.max(0, Math.round(bottom)),
+      top: Math.max(0, Math.round(top))
+    };
+    if (next.right === insets.right && next.bottom === insets.bottom && next.top === insets.top) return;
+    Object.assign(insets, next);
     applyViewOffset();
+    // Freie Fläche hat sich geändert (z. B. Sollwerte ein-/ausgeblendet): Topf neu einpassen.
+    if (lastFrame) frameModel(lastFrame.size, lastFrame.center);
   }
 
+  // Bei Größenänderung der Bühne neu ausrichten. Der Pflanzenwechsel ändert den Zoom nie.
+  let lastStageSize = '';
   const resizeObserver = new ResizeObserver(() => {
     applyViewOffset();
     renderer.setSize(width(), height());
+    const stageSize = `${width()}x${height()}`;
+    if (lastFrame && stageSize !== lastStageSize) frameModel(lastFrame.size, lastFrame.center);
+    lastStageSize = stageSize;
   });
   resizeObserver.observe(stage);
 

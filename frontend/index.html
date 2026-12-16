@@ -251,39 +251,61 @@
               <h2 id="target-title">Keine Pflanze</h2>
               <p id="target-latin" class="target-latin"></p>
             </div>
-            <button id="target-close" class="popover-close" type="button" aria-label="Sollwerte ausblenden" title="Sollwerte ausblenden">
+            <button id="target-close" class="target-close" type="button" aria-label="Sollwerte ausblenden" title="Sollwerte ausblenden">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
           </div>
           <p id="target-empty" class="target-empty">Wähle unter dem Topf eine Pflanze, um ihre optimalen Werte zu sehen.</p>
-          <div id="target-content" class="target-list" hidden>
-            <div class="target-row" data-target="moisture">
-              <div class="target-row-top"><span class="target-label">Bodenfeuchte</span><span class="target-status" data-role="badge">Keine Daten</span></div>
-              <div class="target-values"><strong data-role="current">–</strong><span data-role="range">Soll –</span></div>
-              <div class="target-scale" aria-hidden="true"><i class="target-band"></i><i class="target-marker" hidden></i></div>
-            </div>
-            <div class="target-row" data-target="temperature">
-              <div class="target-row-top"><span class="target-label">Temperatur</span><span class="target-status" data-role="badge">Keine Daten</span></div>
-              <div class="target-values"><strong data-role="current">–</strong><span data-role="range">Soll –</span></div>
-              <div class="target-scale" aria-hidden="true"><i class="target-band"></i><i class="target-marker" hidden></i></div>
-            </div>
-            <div class="target-row" data-target="airHumidity">
-              <div class="target-row-top"><span class="target-label">Luftfeuchte</span><span class="target-status" data-role="badge">Keine Daten</span></div>
-              <div class="target-values"><strong data-role="current">–</strong><span data-role="range">Soll –</span></div>
-              <div class="target-scale" aria-hidden="true"><i class="target-band"></i><i class="target-marker" hidden></i></div>
-            </div>
-            <div class="target-row" data-target="forecast">
-              <div class="target-row-top"><span class="target-label">Nächstes Gießen</span><span class="target-kind">abgeleitet</span></div>
-              <div class="target-values"><strong id="target-forecast">–</strong></div>
-              <p id="target-forecast-detail" class="target-detail"></p>
-            </div>
-            <div class="target-row" data-target="light">
-              <div class="target-row-top"><span class="target-label">Licht pro Tag</span><span class="target-kind">Pflegehinweis</span></div>
-              <div class="target-values"><strong id="target-light">–</strong></div>
-              <p class="target-detail">Wird aktuell nicht gemessen.</p>
+          <div id="target-content" hidden>
+            <ul class="target-list">
+            <li class="target-row" data-target="moisture">
+              <span class="metric-icon moisture-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3C9 7.3 6 10.4 6 14a6 6 0 0 0 12 0c0-3.6-3-6.7-6-11Z"/></svg></span>
+              <div class="target-text">
+                <span class="target-label">Bodenfeuchte</span>
+                <span class="target-range" data-role="range">Soll –</span>
+              </div>
+              <div class="target-reading">
+                <strong data-role="current">–</strong>
+                <span class="target-status" data-role="badge">Keine Daten</span>
+              </div>
+            </li>
+            <li class="target-row" data-target="temperature">
+              <span class="metric-icon air-temperature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V5a3 3 0 0 0-6 0v9.76a5 5 0 1 0 6 0Z"/><path d="M11 8v9"/></svg></span>
+              <div class="target-text">
+                <span class="target-label">Temperatur</span>
+                <span class="target-range" data-role="range">Soll –</span>
+              </div>
+              <div class="target-reading">
+                <strong data-role="current">–</strong>
+                <span class="target-status" data-role="badge">Keine Daten</span>
+              </div>
+            </li>
+            <li class="target-row" data-target="airHumidity">
+              <span class="metric-icon air-humidity-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3C9.2 7.1 6.5 10 6.5 14a5.5 5.5 0 0 0 11 0C17.5 10 14.8 7.1 12 3Z"/><path d="M9.5 15.5c.3 1 1.1 1.7 2.5 1.9"/></svg></span>
+              <div class="target-text">
+                <span class="target-label">Luftfeuchte</span>
+                <span class="target-range" data-role="range">Soll –</span>
+              </div>
+              <div class="target-reading">
+                <strong data-role="current">–</strong>
+                <span class="target-status" data-role="badge">Keine Daten</span>
+              </div>
+            </li>
+            </ul>
+            <div class="target-facts">
+              <div class="target-fact">
+                <span class="target-fact-label">Gießen</span>
+                <strong id="target-forecast">–</strong>
+                <span id="target-forecast-detail" class="target-fact-detail"></span>
+              </div>
+              <div class="target-fact">
+                <span class="target-fact-label">Licht / Tag</span>
+                <strong id="target-light">–</strong>
+                <span class="target-fact-detail">nicht gemessen</span>
+              </div>
             </div>
             <p id="target-note" class="target-note"></p>
-            <button id="target-apply-threshold" type="button" class="secondary full-width">Automatische Bewässerung setzen</button>
+            <button id="target-apply-threshold" type="button" class="target-action">Automatische Bewässerung setzen</button>
           </div>
         </aside>
       </section>
