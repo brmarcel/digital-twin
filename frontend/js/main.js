@@ -1,6 +1,7 @@
 /**
  * @file main.js
- * Startet 3D-Szene, Feuchtemodell, Dashboard, Vollbild-Langzeithistorie und MQTT-Steuerung.
+ * Startet 3D-Szene, Feuchtemodell, Pflanzenauswahl mit Sollwerten, Dashboard,
+ * Vollbild-Langzeithistorie und MQTT-Steuerung.
  */
 import { createScene } from './scene.js';
 import { createPlantPot } from './plantPot.js';
@@ -11,11 +12,61 @@ import { setupTheme } from './theme.js';
 import { createHistoryStore } from './history.js';
 import { WATER_CAPACITY_ML } from './waterLevel.js';
 import { createNotifications } from './notifications.js';
+import { createPlantModel } from './plantModel.js';
+import { createPlantPanel } from './plantPanel.js';
+import { Box3, Vector3 } from 'three';
 
-const { scene, frameModel, setTheme: setSceneTheme } = createScene();
+const { scene, frameModel, setTheme: setSceneTheme, setInsets } = createScene();
 setupTheme(setSceneTheme);
 let plantPot = null;
+let plantModel = null;
 let lastMoisture = null;
+let plantVitality = 1;
+
+/** Richtet die Kamera auf Topf und ggf. Pflanze aus. */
+function frameScene() {
+  if (!plantPot) return;
+  const box = new Box3(
+    plantPot.size.clone().multiplyScalar(-0.5),
+    plantPot.size.clone().multiplyScalar(0.5)
+  );
+  if (plantModel) box.union(plantModel.getBox());
+  frameModel(box.getSize(new Vector3()), box.getCenter(new Vector3()));
+}
+
+const plantPanel = createPlantPanel({
+  onSpeciesChange: id => {
+    if (!plantModel) return;
+    plantModel.setSpecies(id);
+    plantModel.setVitality(plantVitality);
+    frameScene();
+  },
+  onVitalityChange: value => {
+    plantVitality = value;
+    plantModel?.setVitality(value);
+  }
+});
+
+// Sollwert-Fenster (rechts, auf breiten Bildschirmen über der 3D-Ansicht) und
+// Pflanzenauswahl (unten) überlagern die Bühne: Die Bildmitte wird so verschoben,
+// dass der Topf frei sichtbar bleibt.
+const targetPanel = document.getElementById('target-panel');
+const sceneStage = document.getElementById('scene-stage');
+const viewerBottom = document.querySelector('.viewer-bottom');
+function updateSceneInsets() {
+  if (!targetPanel || !sceneStage || !viewerBottom) return;
+  const stageRect = sceneStage.getBoundingClientRect();
+  const panelRect = targetPanel.getBoundingClientRect();
+  const overlay = getComputedStyle(targetPanel).position === 'absolute';
+  setInsets({
+    right: overlay ? stageRect.right - panelRect.left : 0,
+    bottom: stageRect.bottom - viewerBottom.getBoundingClientRect().top
+  });
+}
+if (targetPanel && sceneStage && viewerBottom) {
+  const insetObserver = new ResizeObserver(updateSceneInsets);
+  [sceneStage, targetPanel, viewerBottom].forEach(element => insetObserver.observe(element));
+}
 
 const history = createHistoryStore();
 const notifications = createNotifications();
@@ -344,6 +395,7 @@ const state = createPlantState(value => {
   lastMoisture = value;
   dashboard.showMoisture(value);
   plantPot?.updateMoisture(value);
+  plantPanel.showMoisture(value);
 });
 
 const connection = createMqtt({
@@ -355,8 +407,14 @@ const connection = createMqtt({
     dashboard.showWaterLevel(level);
     // Speichern übernimmt jetzt 24/7 die Supabase Edge Function via EMQX Webhook
   },
-  onAirHumidity: value => dashboard.showAirHumidity(value),
-  onAirTemperature: value => dashboard.showAirTemperature(value),
+  onAirHumidity: value => {
+    dashboard.showAirHumidity(value);
+    plantPanel.showAirHumidity(value);
+  },
+  onAirTemperature: value => {
+    dashboard.showAirTemperature(value);
+    plantPanel.showTemperature(value);
+  },
   onStatus: (message, connected) => dashboard.showStatus(message, connected),
   // ... Rest bleibt unverändert
   onConnectionChange: connected => dashboard.showConnected(connected),
@@ -395,10 +453,18 @@ const connection = createMqtt({
 });
 try {
   plantPot = await createPlantPot(scene);
-  frameModel(plantPot.size);
+  plantModel = createPlantModel(scene, plantPot.soil);
+  plantModel.setSpecies(plantPanel.getSpecies());
+  plantModel.setVitality(plantVitality);
+  frameScene();
   if (lastMoisture !== null) plantPot.updateMoisture(lastMoisture);
   dashboard.showModelStatus(`3D-Modell geladen (${plantPot.meshCount} Mesh${plantPot.meshCount === 1 ? '' : 'es'}).`);
 } catch (error) {
   console.error('3D-Modell konnte nicht geladen werden:', error);
   dashboard.showModelStatus('3D-Modell konnte nicht geladen werden. Prüfe models/plant-pot-model.obj.');
 }
+
+// Feuchteverlauf der letzten 24 Std. als Grundlage für die Gießprognose laden.
+history.loadHistory(24)
+  .then(data => plantPanel.setMoistureHistory(data.moisture))
+  .catch(error => console.warn('Feuchteverlauf für Gießprognose nicht verfügbar:', error));

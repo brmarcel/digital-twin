@@ -15,8 +15,12 @@ const BOTTOM_LIGHT_INTENSITY = 1.0;
 /**
  * Erstellt die 3D-Szene und startet die Render-Schleife.
  *
- * @returns {{scene: THREE.Scene, frameModel: (size: THREE.Vector3) => void, setTheme: (theme: string) => void}}
- *   Die Szene und eine Funktion zum Ausrichten der Kamera auf das Modell.
+ * @returns {{
+ *   scene: THREE.Scene,
+ *   frameModel: (size: THREE.Vector3, center?: THREE.Vector3) => void,
+ *   setTheme: (theme: string) => void,
+ *   setInsets: (insets: {right?: number, bottom?: number}) => void
+ * }} Die Szene, Kameraausrichtung, Theme-Umschaltung und Platzbedarf von Overlays.
  */
 export function createScene() {
   const scene = new THREE.Scene();
@@ -69,18 +73,19 @@ export function createScene() {
    * Passt die Kamera an die bereits zentrierte, skalierte Modellgröße an.
    *
    * @param {THREE.Vector3} size - Modellabmessungen in Three.js-Einheiten.
+   * @param {THREE.Vector3} [center] - Mittelpunkt des Modells (Standard: Ursprung).
    * @returns {void}
    */
-  function frameModel(size) {
+  function frameModel(size, center = new THREE.Vector3()) {
     const radius = size.length() * 0.5;
     const distance = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov * 0.5)) * 1.45;
 
-    camera.position.set(distance * 0.75, distance * 0.55, distance);
+    camera.position.set(center.x + distance * 0.75, center.y + distance * 0.55, center.z + distance);
     camera.near = 0.01;
     camera.far = distance * 20;
     camera.updateProjectionMatrix();
 
-    controls.target.set(0, 0, 0);
+    controls.target.copy(center);
     controls.minDistance = radius * 0.7;
     controls.maxDistance = distance * 6;
     controls.update();
@@ -88,9 +93,35 @@ export function createScene() {
 
   // Die 3D-Bühne ist nicht mehr das komplette Browserfenster.
   // ResizeObserver berücksichtigt auch responsive Dashboard-Layoutwechsel.
-  const resizeObserver = new ResizeObserver(() => {
-    camera.aspect = width() / height();
+  const insets = { right: 0, bottom: 0 };
+
+  /**
+   * Verschiebt die Bildmitte nach links bzw. oben, damit Overlays rechts
+   * (Sollwerte) und unten (Pflanzenauswahl) das Modell nicht verdecken.
+   */
+  function applyViewOffset() {
+    const w = width();
+    const h = height();
+    camera.aspect = w / h;
+    const x = insets.right < w * 0.6 ? insets.right / 2 : 0;
+    const y = insets.bottom < h * 0.5 ? insets.bottom / 2 : 0;
+    if (x > 0 || y > 0) camera.setViewOffset(w, h, x, y, w, h);
+    else camera.clearViewOffset();
     camera.updateProjectionMatrix();
+  }
+
+  /**
+   * @param {{right?: number, bottom?: number}} values - Von Overlays belegte Pixel am rechten bzw. unteren Rand.
+   * @returns {void}
+   */
+  function setInsets({ right = 0, bottom = 0 }) {
+    insets.right = Math.max(0, right);
+    insets.bottom = Math.max(0, bottom);
+    applyViewOffset();
+  }
+
+  const resizeObserver = new ResizeObserver(() => {
+    applyViewOffset();
     renderer.setSize(width(), height());
   });
   resizeObserver.observe(stage);
@@ -103,5 +134,5 @@ export function createScene() {
   }
 
   animate();
-  return { scene, frameModel, setTheme };
+  return { scene, frameModel, setTheme, setInsets };
 }

@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!--
   index.html
-  Dreispaltiges Dashboard: links Monitoring, Mitte 3D-Modell, rechts Steuerung + Vollbild-Langzeitverlauf.
+  Dreispaltiges Dashboard: links Monitoring, Mitte 3D-Modell mit Pflanzenauswahl und Sollwerten,
+  rechts Steuerung + Vollbild-Langzeitverlauf.
 -->
 <html lang="de">
 <head>
@@ -221,12 +222,59 @@
 
       <!-- Mitte: Interaktives Three.js-Modell -->
       <section class="viewer" aria-label="Interaktive 3D-Ansicht des Blumentopfs">
-        <div id="scene-stage" class="scene-stage"></div>
-        <div class="viewer-top" aria-hidden="true"><span class="viewer-chip"><span class="viewer-chip-dot"></span>3D-ANSICHT</span></div>
-        <div class="viewer-bottom">
-          <div id="model-status" class="model-status" role="status">Lade 3D-Modell …</div>
-          <div class="viewer-hint">Ziehen zum Drehen <span>·</span> Scrollen zum Zoomen</div>
+        <div class="viewer-canvas">
+          <div id="scene-stage" class="scene-stage"></div>
+          <div class="viewer-top" aria-hidden="true"><span class="viewer-chip"><span class="viewer-chip-dot"></span>3D-ANSICHT</span></div>
+          <div class="viewer-bottom">
+            <!-- Pflanzenauswahl direkt unter dem Topf -->
+            <div class="plant-picker" role="radiogroup" aria-label="Pflanze im Topf wählen">
+              <button type="button" class="plant-option" role="radio" data-plant="" aria-checked="true">Leer</button>
+              <button type="button" class="plant-option" role="radio" data-plant="basil" aria-checked="false">Basilikum</button>
+              <button type="button" class="plant-option" role="radio" data-plant="parsley" aria-checked="false">Petersilie</button>
+            </div>
+            <div id="model-status" class="model-status" role="status">Lade 3D-Modell …</div>
+            <div class="viewer-hint">Ziehen zum Drehen <span>·</span> Scrollen zum Zoomen</div>
+          </div>
         </div>
+
+        <!-- Sollwerte der gewählten Pflanze im Vergleich zu den Messwerten -->
+        <aside id="target-panel" class="target-panel" aria-labelledby="target-title">
+          <div class="target-heading">
+            <div class="eyebrow">SOLLWERTE</div>
+            <h2 id="target-title">Keine Pflanze</h2>
+            <p id="target-latin" class="target-latin"></p>
+          </div>
+          <p id="target-empty" class="target-empty">Wähle unter dem Topf eine Pflanze, um ihre optimalen Werte zu sehen.</p>
+          <div id="target-content" hidden>
+            <div class="target-row" data-target="moisture">
+              <div class="target-row-top"><span>Bodenfeuchte</span><span class="target-badge" data-role="badge">Keine Daten</span></div>
+              <div class="target-values"><strong data-role="range">–</strong><span data-role="current">Ist –</span></div>
+              <div class="target-scale" aria-hidden="true"><i class="target-band"></i><i class="target-marker" hidden></i></div>
+            </div>
+            <div class="target-row" data-target="temperature">
+              <div class="target-row-top"><span>Temperatur</span><span class="target-badge" data-role="badge">Keine Daten</span></div>
+              <div class="target-values"><strong data-role="range">–</strong><span data-role="current">Ist –</span></div>
+              <div class="target-scale" aria-hidden="true"><i class="target-band"></i><i class="target-marker" hidden></i></div>
+            </div>
+            <div class="target-row" data-target="airHumidity">
+              <div class="target-row-top"><span>Luftfeuchte</span><span class="target-badge" data-role="badge">Keine Daten</span></div>
+              <div class="target-values"><strong data-role="range">–</strong><span data-role="current">Ist –</span></div>
+              <div class="target-scale" aria-hidden="true"><i class="target-band"></i><i class="target-marker" hidden></i></div>
+            </div>
+            <div class="target-row target-row-plain" data-target="forecast">
+              <div class="target-row-top"><span>Nächstes Gießen</span><span class="target-kind">abgeleitet</span></div>
+              <div class="target-values"><strong id="target-forecast">–</strong></div>
+              <p id="target-forecast-detail" class="target-detail"></p>
+            </div>
+            <div class="target-row target-row-plain" data-target="light">
+              <div class="target-row-top"><span>Licht pro Tag</span><span class="target-kind">Pflegehinweis</span></div>
+              <div class="target-values"><strong id="target-light">–</strong></div>
+              <p class="target-detail">Wird aktuell nicht gemessen.</p>
+            </div>
+            <p id="target-note" class="target-note"></p>
+            <button id="target-apply-threshold" type="button" class="secondary full-width">Automatik-Schwelle übernehmen</button>
+          </div>
+        </aside>
       </section>
 
       <!-- Rechts: Pumpensteuerung und Automatik-Konfiguration -->

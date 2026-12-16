@@ -26,8 +26,12 @@ const CAD = Object.freeze({
  * Lädt, zentriert und skaliert den Topf. Positioniert die Erde in der Öffnung.
  *
  * @param {THREE.Scene} scene - Szene, in der Topf und Erde angezeigt werden.
- * @returns {Promise<{size: THREE.Vector3, meshCount: number, updateMoisture: (value: number) => void}>}
- *   Modellinformationen und eine Funktion zum Aktualisieren der Erdfarbe.
+ * @returns {Promise<{
+ *   size: THREE.Vector3,
+ *   meshCount: number,
+ *   soil: {x: number, y: number, z: number, radius: number},
+ *   updateMoisture: (value: number) => void
+ * }>} Modellinformationen, Lage der Erdoberfläche und eine Funktion zum Aktualisieren der Erdfarbe.
  * @throws {Error} Falls die OBJ-Datei nicht geladen werden kann oder leer ist.
  */
 export async function createPlantPot(scene) {
@@ -115,6 +119,7 @@ export async function createPlantPot(scene) {
   return {
     size: size.multiplyScalar(scale),
     meshCount,
+    soil: { x: soilX, y: soilY, z: soilZ, radius: soilRadius },
     updateMoisture
   };
 }
