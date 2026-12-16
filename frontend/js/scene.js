@@ -78,7 +78,7 @@ export function createScene() {
    */
   function frameModel(size, center = new THREE.Vector3()) {
     const radius = size.length() * 0.5;
-    const distance = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov * 0.5)) * 1.45;
+    const distance = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov * 0.5)) * 1.08;
 
     camera.position.set(center.x + distance * 0.75, center.y + distance * 0.55, center.z + distance);
     camera.near = 0.01;

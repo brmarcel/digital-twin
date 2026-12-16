@@ -224,7 +224,13 @@
       <section class="viewer" aria-label="Interaktive 3D-Ansicht des Blumentopfs">
         <div class="viewer-canvas">
           <div id="scene-stage" class="scene-stage"></div>
-          <div class="viewer-top" aria-hidden="true"><span class="viewer-chip"><span class="viewer-chip-dot"></span>3D-ANSICHT</span></div>
+          <div class="viewer-top">
+            <span class="viewer-chip" aria-hidden="true"><span class="viewer-chip-dot"></span>3D-ANSICHT</span>
+            <button id="target-toggle" class="viewer-chip viewer-toggle" type="button" aria-controls="target-panel" aria-expanded="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/></svg>
+              <span id="target-toggle-label">SOLLWERTE AUSBLENDEN</span>
+            </button>
+          </div>
           <div class="viewer-bottom">
             <!-- Pflanzenauswahl direkt unter dem Topf -->
             <div class="plant-picker" role="radiogroup" aria-label="Pflanze im Topf wählen">
@@ -240,39 +246,44 @@
         <!-- Sollwerte der gewählten Pflanze im Vergleich zu den Messwerten -->
         <aside id="target-panel" class="target-panel" aria-labelledby="target-title">
           <div class="target-heading">
-            <div class="eyebrow">SOLLWERTE</div>
-            <h2 id="target-title">Keine Pflanze</h2>
-            <p id="target-latin" class="target-latin"></p>
+            <div>
+              <div class="eyebrow">SOLLWERTE</div>
+              <h2 id="target-title">Keine Pflanze</h2>
+              <p id="target-latin" class="target-latin"></p>
+            </div>
+            <button id="target-close" class="popover-close" type="button" aria-label="Sollwerte ausblenden" title="Sollwerte ausblenden">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
           </div>
           <p id="target-empty" class="target-empty">Wähle unter dem Topf eine Pflanze, um ihre optimalen Werte zu sehen.</p>
-          <div id="target-content" hidden>
+          <div id="target-content" class="target-list" hidden>
             <div class="target-row" data-target="moisture">
-              <div class="target-row-top"><span>Bodenfeuchte</span><span class="target-badge" data-role="badge">Keine Daten</span></div>
-              <div class="target-values"><strong data-role="range">–</strong><span data-role="current">Ist –</span></div>
+              <div class="target-row-top"><span class="target-label">Bodenfeuchte</span><span class="target-status" data-role="badge">Keine Daten</span></div>
+              <div class="target-values"><strong data-role="current">–</strong><span data-role="range">Soll –</span></div>
               <div class="target-scale" aria-hidden="true"><i class="target-band"></i><i class="target-marker" hidden></i></div>
             </div>
             <div class="target-row" data-target="temperature">
-              <div class="target-row-top"><span>Temperatur</span><span class="target-badge" data-role="badge">Keine Daten</span></div>
-              <div class="target-values"><strong data-role="range">–</strong><span data-role="current">Ist –</span></div>
+              <div class="target-row-top"><span class="target-label">Temperatur</span><span class="target-status" data-role="badge">Keine Daten</span></div>
+              <div class="target-values"><strong data-role="current">–</strong><span data-role="range">Soll –</span></div>
               <div class="target-scale" aria-hidden="true"><i class="target-band"></i><i class="target-marker" hidden></i></div>
             </div>
             <div class="target-row" data-target="airHumidity">
-              <div class="target-row-top"><span>Luftfeuchte</span><span class="target-badge" data-role="badge">Keine Daten</span></div>
-              <div class="target-values"><strong data-role="range">–</strong><span data-role="current">Ist –</span></div>
+              <div class="target-row-top"><span class="target-label">Luftfeuchte</span><span class="target-status" data-role="badge">Keine Daten</span></div>
+              <div class="target-values"><strong data-role="current">–</strong><span data-role="range">Soll –</span></div>
               <div class="target-scale" aria-hidden="true"><i class="target-band"></i><i class="target-marker" hidden></i></div>
             </div>
-            <div class="target-row target-row-plain" data-target="forecast">
-              <div class="target-row-top"><span>Nächstes Gießen</span><span class="target-kind">abgeleitet</span></div>
+            <div class="target-row" data-target="forecast">
+              <div class="target-row-top"><span class="target-label">Nächstes Gießen</span><span class="target-kind">abgeleitet</span></div>
               <div class="target-values"><strong id="target-forecast">–</strong></div>
               <p id="target-forecast-detail" class="target-detail"></p>
             </div>
-            <div class="target-row target-row-plain" data-target="light">
-              <div class="target-row-top"><span>Licht pro Tag</span><span class="target-kind">Pflegehinweis</span></div>
+            <div class="target-row" data-target="light">
+              <div class="target-row-top"><span class="target-label">Licht pro Tag</span><span class="target-kind">Pflegehinweis</span></div>
               <div class="target-values"><strong id="target-light">–</strong></div>
               <p class="target-detail">Wird aktuell nicht gemessen.</p>
             </div>
             <p id="target-note" class="target-note"></p>
-            <button id="target-apply-threshold" type="button" class="secondary full-width">Automatik-Schwelle übernehmen</button>
+            <button id="target-apply-threshold" type="button" class="secondary full-width">Automatische Bewässerung setzen</button>
           </div>
         </aside>
       </section>

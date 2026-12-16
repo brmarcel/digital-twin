@@ -23,14 +23,16 @@ let plantModel = null;
 let lastMoisture = null;
 let plantVitality = 1;
 
-/** Richtet die Kamera auf Topf und ggf. Pflanze aus. */
+// Platz über dem Topf, der für die Pflanze reserviert wird (Anteil der Topfhöhe).
+// Die Kamera wird nur einmal ausgerichtet: Der Topf bleibt beim Pflanzenwechsel gleich groß.
+const PLANT_HEADROOM = 0.75;
+
+/** Richtet die Kamera auf den Topf samt fest reserviertem Platz für die Pflanze aus. */
 function frameScene() {
   if (!plantPot) return;
-  const box = new Box3(
-    plantPot.size.clone().multiplyScalar(-0.5),
-    plantPot.size.clone().multiplyScalar(0.5)
-  );
-  if (plantModel) box.union(plantModel.getBox());
+  const half = plantPot.size.clone().multiplyScalar(0.5);
+  const box = new Box3(half.clone().negate(), half.clone());
+  box.max.y += plantPot.size.y * PLANT_HEADROOM;
   frameModel(box.getSize(new Vector3()), box.getCenter(new Vector3()));
 }
 
@@ -39,12 +41,12 @@ const plantPanel = createPlantPanel({
     if (!plantModel) return;
     plantModel.setSpecies(id);
     plantModel.setVitality(plantVitality);
-    frameScene();
   },
   onVitalityChange: value => {
     plantVitality = value;
     plantModel?.setVitality(value);
-  }
+  },
+  onVisibilityChange: () => updateSceneInsets()
 });
 
 // Sollwert-Fenster (rechts, auf breiten Bildschirmen über der 3D-Ansicht) und
@@ -57,7 +59,7 @@ function updateSceneInsets() {
   if (!targetPanel || !sceneStage || !viewerBottom) return;
   const stageRect = sceneStage.getBoundingClientRect();
   const panelRect = targetPanel.getBoundingClientRect();
-  const overlay = getComputedStyle(targetPanel).position === 'absolute';
+  const overlay = !targetPanel.hidden && getComputedStyle(targetPanel).position === 'absolute';
   setInsets({
     right: overlay ? stageRect.right - panelRect.left : 0,
     bottom: stageRect.bottom - viewerBottom.getBoundingClientRect().top

@@ -17,6 +17,7 @@ const BADGE_TEXT = {
   airHumidity: { ok: 'Optimal', low: 'Zu trocken', high: 'Zu feucht', critical: 'Zu trocken', none: 'Keine Daten' }
 };
 
+const PANEL_STORAGE_KEY = 'plant-twin-targets-visible';
 const AUTO_THRESHOLD = { min: 10, max: 60, step: 5 };
 const MAX_SAMPLES = 2000;
 const SAMPLE_WINDOW_MS = 24 * 3600 * 1000;
@@ -52,6 +53,7 @@ function formatDuration(hours) {
  * @param {object} callbacks
  * @param {(id: string | null) => void} callbacks.onSpeciesChange - Neue Pflanze für das 3D-Modell.
  * @param {(vitality: number) => void} callbacks.onVitalityChange - 1 = vital, 0 = welk.
+ * @param {(visible: boolean) => void} [callbacks.onVisibilityChange] - Sollwert-Fenster ein-/ausgeblendet.
  * @returns {{
  *   showMoisture: (value: number) => void,
  *   showTemperature: (value: number | null) => void,
@@ -60,7 +62,7 @@ function formatDuration(hours) {
  *   getSpecies: () => string | null
  * }}
  */
-export function createPlantPanel({ onSpeciesChange, onVitalityChange }) {
+export function createPlantPanel({ onSpeciesChange, onVitalityChange, onVisibilityChange = () => {} }) {
   const options = [...document.querySelectorAll('.plant-option')];
   const title = document.getElementById('target-title');
   const latin = document.getElementById('target-latin');
@@ -72,6 +74,11 @@ export function createPlantPanel({ onSpeciesChange, onVitalityChange }) {
   const note = document.getElementById('target-note');
   const applyButton = document.getElementById('target-apply-threshold');
   const thresholdInput = document.getElementById('pump-threshold');
+  const panel = document.getElementById('target-panel');
+  const viewer = panel?.closest('.viewer');
+  const toggleButton = document.getElementById('target-toggle');
+  const toggleLabel = document.getElementById('target-toggle-label');
+  const closeButton = document.getElementById('target-close');
 
   const readings = { moisture: null, temperature: null, airHumidity: null };
   /** @type {{time: number, value: number}[]} */
@@ -91,9 +98,9 @@ export function createPlantPanel({ onSpeciesChange, onVitalityChange }) {
     const rating = rateValue(value, range);
 
     row.querySelector('[data-role="range"]').textContent =
-      `${formatNumber(range.min, 0)}–${formatNumber(range.max, 0)} ${scale.unit}`;
+      `Soll ${formatNumber(range.min, 0)}–${formatNumber(range.max, 0)} ${scale.unit}`;
     row.querySelector('[data-role="current"]').textContent =
-      value === null ? 'Ist –' : `Ist ${formatNumber(value, scale.digits)} ${scale.unit}`;
+      value === null ? '–' : `${formatNumber(value, scale.digits)} ${scale.unit}`;
 
     const badge = row.querySelector('[data-role="badge"]');
     badge.textContent = BADGE_TEXT[key][rating];
@@ -172,7 +179,7 @@ export function createPlantPanel({ onSpeciesChange, onVitalityChange }) {
     renderForecast(profile);
     light.textContent = `${profile.lightHours.min}–${profile.lightHours.max} Std. Sonne`;
     note.textContent = profile.note;
-    applyButton.textContent = `Automatik-Schwelle auf ${recommendedThreshold(profile)} % setzen`;
+    applyButton.textContent = `Automatische Bewässerung auf ${recommendedThreshold(profile)} % setzen`;
     updateVitality(profile);
   }
 
@@ -197,12 +204,30 @@ export function createPlantPanel({ onSpeciesChange, onVitalityChange }) {
     select(next.dataset.plant || null);
   });
 
+  /** Blendet das Sollwert-Fenster ein oder aus und merkt sich die Wahl. */
+  function setPanelVisible(visible, notify = true) {
+    panel.hidden = !visible;
+    viewer?.classList.toggle('targets-hidden', !visible);
+    toggleButton?.setAttribute('aria-expanded', String(visible));
+    if (toggleLabel) toggleLabel.textContent = visible ? 'SOLLWERTE AUSBLENDEN' : 'SOLLWERTE EINBLENDEN';
+    try { localStorage.setItem(PANEL_STORAGE_KEY, visible ? '1' : '0'); } catch { /* optional */ }
+    if (notify) onVisibilityChange(visible);
+  }
+  toggleButton?.addEventListener('click', () => setPanelVisible(panel.hidden));
+  closeButton?.addEventListener('click', () => {
+    setPanelVisible(false);
+    toggleButton?.focus();
+  });
+  let initiallyVisible = true;
+  try { initiallyVisible = localStorage.getItem(PANEL_STORAGE_KEY) !== '0'; } catch { /* optional */ }
+  setPanelVisible(initiallyVisible, false);
+
   // Übernimmt den Vorschlag nur in den Regler. Gesendet wird erst über „Einstellungen speichern“.
   applyButton.addEventListener('click', () => {
     if (!species || !thresholdInput) return;
     thresholdInput.value = String(recommendedThreshold(PLANTS[species]));
     thresholdInput.dispatchEvent(new Event('input', { bubbles: true }));
-    applyButton.textContent = 'Übernommen – in der Steuerung speichern';
+    applyButton.textContent = 'Übernommen – rechts unter „Einstellungen speichern“ senden';
   });
 
   function addSample(time, value) {
