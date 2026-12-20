@@ -1,22 +1,17 @@
 /**
  * @file history.js
- * Langfristige Datenspeicherung (6+ Monate) und Auswertung von Bodenfeuchte,
- * Wasserfüllstand und Bewässerungsereignissen über Supabase.
+ * Auswertung von Bodenfeuchte, Wasserfüllstand und Bewässerungsereignissen
+ * aus Supabase. Die Datenspeicherung läuft 24/7 über EMQX + Edge Function.
  */
 import { createClient } from '@supabase/supabase-js';
 import { WATER_CAPACITY_ML } from './waterLevel.js';
 
-// HIER DEINE WERTE AUS SUPABASE EINFÜGEN:
 const RAW_SUPABASE_URL = 'https://lnvqvdixfjxhazacxcxk.supabase.co';
 const SUPABASE_URL = RAW_SUPABASE_URL.trim().replace(/\/(rest\/v1)?\/?$/, '');
 const SUPABASE_ANON_KEY = 'sb_publishable_tkv9VpTyWRaPnyY4ei3lgQ_pHN4Wp09';
 
-const DEVICE_ID = 'plantpot/01';
-const MIN_SAVE_INTERVAL_MS = 5 * 60 * 1000; // Regulär alle 5 Minuten speichern
-const CHANGE_THRESHOLD = {
-  moisture: 2,     // Sofort speichern bei >= 2 % Änderung
-  water_level: 25  // Sofort speichern bei >= 25 ml Änderung
-};
+// Muss exakt mit der DEVICE_ID in deiner Supabase Edge Function (index.ts) übereinstimmen!
+const DEVICE_ID = 'esp32-plant-pot';
 
 export function createHistoryStore() {
   const isConfigured =
@@ -26,58 +21,20 @@ export function createHistoryStore() {
     ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
     : null;
 
-  const lastSaved = {
-    moisture: { time: 0, value: null },
-    water_level: { time: 0, value: null }
-  };
-
   /**
-   * Speichert einen Sensorwert alle 5 Minuten – oder sofort, wenn sich der Wert
-   * spürbar geändert hat (z. B. während einer Bewässerung).
-   * @param {'moisture'|'water_level'} metric
-   * @param {number} value
+   * Bleibt als leere Funktion erhalten, damit bestehende Aufrufe in
+   * mqtt.js / main.js keinen Fehler werfen. Speichern läuft serverseitig.
    */
-  async function saveReading(metric, value) {
-    if (!supabase || typeof value !== 'number' || !Number.isFinite(value)) return;
-
-    const now = Date.now();
-    const prev = lastSaved[metric];
-    const timeElapsed = now - prev.time >= MIN_SAVE_INTERVAL_MS;
-    const significantChange =
-      prev.value === null || Math.abs(value - prev.value) >= CHANGE_THRESHOLD[metric];
-
-    if (!timeElapsed && !significantChange) return;
-
-    lastSaved[metric] = { time: now, value };
-
-    const { error } = await supabase
-      .from('sensor_readings')
-      .insert({ device_id: DEVICE_ID, metric, value });
-
-    if (error) {
-      console.warn(`Supabase-Speicherfehler (${metric}):`, error.message);
-    }
+  async function saveReading() {
+    return;
   }
 
   /**
-   * Speichert ein Bewässerungsereignis, wenn die Pumpe startet.
-   * @param {'manual'|'auto'} mode
-   * @param {number|null} [durationMs=null]
+   * Bleibt als leere Funktion erhalten. Bewässerungsereignisse speichert
+   * ab jetzt ebenfalls die Supabase Edge Function.
    */
-  async function saveWateringEvent(mode, durationMs = null) {
-    if (!supabase || (mode !== 'manual' && mode !== 'auto')) return;
-
-    const { error } = await supabase
-      .from('watering_events')
-      .insert({
-        device_id: DEVICE_ID,
-        mode,
-        duration_ms: Number.isFinite(durationMs) ? Math.round(durationMs) : null
-      });
-
-    if (error) {
-      console.warn('Bewässerungsereignis konnte nicht gespeichert werden:', error.message);
-    }
+  async function saveWateringEvent() {
+    return;
   }
 
   /**
