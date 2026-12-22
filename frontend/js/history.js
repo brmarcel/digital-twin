@@ -1,7 +1,8 @@
 /**
  * @file history.js
- * Auswertung von Bodenfeuchte, Wasserfüllstand und Bewässerungsereignissen
- * aus Supabase. Die Datenspeicherung läuft 24/7 über EMQX + Edge Function.
+ * Auswertung von Bodenfeuchte, Wasserfüllstand, Luftfeuchtigkeit, Temperatur
+ * und Bewässerungsereignissen aus Supabase.
+ * Die Datenspeicherung läuft 24/7 über EMQX + Edge Function.
  */
 import { createClient } from '@supabase/supabase-js';
 import { WATER_CAPACITY_ML } from './waterLevel.js';
@@ -38,13 +39,20 @@ export function createHistoryStore() {
   }
 
   /**
-   * Lädt Sensorwerte (Bodenfeuchte & Wasserstand) sowie Bewässerungsereignisse
-   * für den gewählten Zeitraum in Stunden.
+   * Lädt Sensorwerte (Bodenfeuchte, Wasserstand, Luftfeuchtigkeit, Temperatur)
+   * sowie Bewässerungsereignisse für den gewählten Zeitraum in Stunden.
    * @param {number} [hours=24]
    */
   async function loadHistory(hours = 24) {
+    // <--- STELLE 1: Fallback erweitert
     if (!supabase) {
-      return { moisture: [], waterLevel: [], wateringEvents: [] };
+      return {
+        moisture: [],
+        waterLevel: [],
+        airHumidity: [],
+        airTemperature: [],
+        wateringEvents: []
+      };
     }
 
     const since = new Date(Date.now() - hours * 3600 * 1000).toISOString();
@@ -83,6 +91,9 @@ export function createHistoryStore() {
 
     const rows = readingsRes.data ?? [];
     const moisture = rows.filter(r => r.metric === 'moisture');
+    // <--- STELLE 2: Die beiden neuen Metriken herausfiltern
+    const airHumidity = rows.filter(r => r.metric === 'air_humidity');
+    const airTemperature = rows.filter(r => r.metric === 'air_temperature');
     const waterLevel = rows
       .filter(r => r.metric === 'water_level')
       .map(r => ({
@@ -94,6 +105,8 @@ export function createHistoryStore() {
     return {
       moisture,
       waterLevel,
+      airHumidity,      // <--- NEU
+      airTemperature,   // <--- NEU
       wateringEvents: eventsRes.data ?? []
     };
   }

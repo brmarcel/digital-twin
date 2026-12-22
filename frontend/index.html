@@ -363,9 +363,11 @@
 
         <div class="fs-controls">
           <div class="fs-metric-tabs" role="group" aria-label="Messgröße wählen">
-            <button type="button" class="fs-metric-btn active" data-metric="all">Beide Werte</button>
+            <button type="button" class="fs-metric-btn active" data-metric="all">Alle Werte</button>
             <button type="button" class="fs-metric-btn" data-metric="moisture">Bodenfeuchte (%)</button>
             <button type="button" class="fs-metric-btn" data-metric="water">Wasservorrat (ml / %)</button>
+            <button type="button" class="fs-metric-btn" data-metric="airHumidity">Luftfeuchte (%)</button>
+            <button type="button" class="fs-metric-btn" data-metric="airTemperature">Temperatur (°C)</button>
           </div>
 
           <div class="range-tabs fs-range-tabs" role="group" aria-label="Zeitraum wählen">
@@ -384,6 +386,8 @@
             <div class="history-legend" aria-hidden="true">
               <span id="legend-item-moisture"><i class="legend-dot moisture"></i> Bodenfeuchte (%)</span>
               <span id="legend-item-water"><i class="legend-dot water"></i> Wasserstand (% / ml)</span>
+              <span id="legend-item-air-humidity"><i class="legend-dot air-humidity"></i> Luftfeuchte (%)</span>
+              <span id="legend-item-air-temperature"><i class="legend-dot air-temperature"></i> Temperatur (°C)</span>
               <span><i class="legend-line pump"></i> Bewässerungsvorgang</span>
             </div>
             <div id="history-status" class="fs-status-badge">Lade Daten …</div>
@@ -430,15 +434,15 @@
 <!-- Datenlinien -->
               <path id="history-line-water" fill="none" stroke="var(--blue)" stroke-width="2.6" stroke-linejoin="round" d="" />
               <path id="history-line-moisture" fill="none" stroke="var(--green)" stroke-width="3" stroke-linejoin="round" d="" />
+              <path id="history-line-air-humidity" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linejoin="round" d="" />
+              <path id="history-line-air-temperature" fill="none" stroke="#f59e0b" stroke-width="2.4" stroke-linejoin="round" d="" />
                           
               <!-- Interaktiver Hover-Cursor -->
               <line id="chart-hover-line" x1="0" y1="30" x2="0" y2="370" class="chart-hover-line" hidden />
               <circle id="chart-hover-moisture" cx="0" cy="0" r="5" fill="var(--green)" hidden />
               <circle id="chart-hover-water" cx="0" cy="0" r="5" fill="var(--blue)" hidden />
-            </svg>
-            <div id="history-tooltip" class="history-tooltip fs-tooltip" hidden></div>
-          </div>
-        </div>
+              <circle id="chart-hover-air-humidity" cx="0" cy="0" r="5" fill="#38bdf8" hidden />
+              <circle id="chart-hover-air-temperature" cx="0" cy="0" r="5" fill="#f59e0b" hidden />
 
         <!-- Rechte Seitenkarte: Bewässerungshistorie & Kennzahlen -->
         <aside class="fs-events-card">

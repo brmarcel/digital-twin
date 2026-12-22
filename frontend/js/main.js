@@ -77,7 +77,13 @@ const history = createHistoryStore();
 const notifications = createNotifications();
 let selectedHours = 24;
 let selectedMetric = 'all';
-let historyData = { moisture: [], waterLevel: [], wateringEvents: [] };
+let historyData = {
+  moisture: [],
+  waterLevel: [],
+  airHumidity: [],
+  airTemperature: [],
+  wateringEvents: []
+};
 let previousPumpRunning = false;
 let activeWateringStartMs = null;
 let activeWateringEventId = null;
@@ -160,10 +166,12 @@ document.querySelectorAll('.fs-metric-btn').forEach(btn => {
   });
 });
 
-/** Zeichnet Bodenfeuchte, Wasserfüllstand und Bewässerungsereignisse im großen SVG. */
+/** Zeichnet Bodenfeuchte, Wasserfüllstand, Luftfeuchtigkeit, Temperatur und Bewässerungsereignisse. */
 function renderHistory() {
   const moistureLine = document.getElementById('history-line-moisture');
   const waterLine = document.getElementById('history-line-water');
+  const humidityLine = document.getElementById('history-line-air-humidity');
+  const tempLine = document.getElementById('history-line-air-temperature');
   const eventsLayer = document.getElementById('history-events-layer');
   const status = document.getElementById('history-status');
   const wateringCount = document.getElementById('watering-count');
@@ -173,9 +181,13 @@ function renderHistory() {
 
   const showMoisture = selectedMetric === 'all' || selectedMetric === 'moisture';
   const showWater = selectedMetric === 'all' || selectedMetric === 'water';
+  const showHumidity = selectedMetric === 'all' || selectedMetric === 'airHumidity';
+  const showTemp = selectedMetric === 'all' || selectedMetric === 'airTemperature';
 
   moistureLine.style.display = showMoisture ? '' : 'none';
   waterLine.style.display = showWater ? '' : 'none';
+  if (humidityLine) humidityLine.style.display = showHumidity ? '' : 'none';
+  if (tempLine) tempLine.style.display = showTemp ? '' : 'none';
 
   const events = historyData.wateringEvents;
   if (wateringCount) wateringCount.textContent = `${events.length}×`;
@@ -196,12 +208,16 @@ function renderHistory() {
 
   const allTimestamps = [
     ...(showMoisture ? historyData.moisture.map(d => new Date(d.created_at).getTime()) : []),
-    ...(showWater ? historyData.waterLevel.map(d => new Date(d.created_at).getTime()) : [])
+    ...(showWater ? historyData.waterLevel.map(d => new Date(d.created_at).getTime()) : []),
+    ...(showHumidity ? historyData.airHumidity.map(d => new Date(d.created_at).getTime()) : []),
+    ...(showTemp ? historyData.airTemperature.map(d => new Date(d.created_at).getTime()) : [])
   ];
 
   if (allTimestamps.length < 1) {
     moistureLine.setAttribute('d', '');
     waterLine.setAttribute('d', '');
+    if (humidityLine) humidityLine.setAttribute('d', '');
+    if (tempLine) tempLine.setAttribute('d', '');
     if (eventsLayer) eventsLayer.innerHTML = '';
     status.textContent = history.isConfigured
       ? 'Noch keine Datenpunkte im Zeitraum'
@@ -216,18 +232,19 @@ function renderHistory() {
   const timeSpan = Math.max(1, maxTime - minTime);
 
   const toX = iso => PLOT.left + ((new Date(iso).getTime() - minTime) / timeSpan) * plotWidth;
-  const toY = pct => PLOT.bottom - (Math.max(0, Math.min(100, pct)) / 100) * plotHeight;
+  const toYPct = pct => PLOT.bottom - (Math.max(0, Math.min(100, pct)) / 100) * plotHeight;
+  const toYTemp = temp => PLOT.bottom - (Math.max(0, Math.min(40, temp)) / 40) * plotHeight;
 
   const MAX_GAP_MS = 45 * 60 * 1000; // Offline-Pausen > 45 Min. unterbrechen
 
-  const buildPath = (series, stepped = false) => {
-    if (!series.length) return '';
+  const buildPath = (series, yFn = toYPct, stepped = false) => {
+    if (!series?.length) return '';
     let d = '';
     for (let i = 0; i < series.length; i++) {
       const curr = series[i];
       const currMs = new Date(curr.created_at).getTime();
       const x = toX(curr.created_at).toFixed(1);
-      const y = toY(curr.value).toFixed(1);
+      const y = yFn(curr.value).toFixed(1);
 
       if (i === 0) {
         d += `M ${x} ${y} l 0.1 0`;
@@ -240,7 +257,7 @@ function renderHistory() {
       if (currMs - prevMs > MAX_GAP_MS && selectedHours <= 168) {
         d += ` M ${x} ${y} l 0.1 0`;
       } else if (stepped) {
-        const prevY = toY(prev.value).toFixed(1);
+        const prevY = yFn(prev.value).toFixed(1);
         d += ` L ${x} ${prevY} L ${x} ${y}`;
       } else {
         d += ` L ${x} ${y}`;
@@ -249,8 +266,14 @@ function renderHistory() {
     return d;
   };
 
-  moistureLine.setAttribute('d', showMoisture ? buildPath(historyData.moisture, false) : '');
-  waterLine.setAttribute('d', showWater ? buildPath(historyData.waterLevel, true) : '');
+  moistureLine.setAttribute('d', showMoisture ? buildPath(historyData.moisture, toYPct, false) : '');
+  waterLine.setAttribute('d', showWater ? buildPath(historyData.waterLevel, toYPct, true) : '');
+  if (humidityLine) {
+    humidityLine.setAttribute('d', showHumidity ? buildPath(historyData.airHumidity, toYPct, false) : '');
+  }
+  if (tempLine) {
+    tempLine.setAttribute('d', showTemp ? buildPath(historyData.airTemperature, toYTemp, false) : '');
+  }
 
   if (eventsLayer) {
     eventsLayer.innerHTML = events
@@ -273,9 +296,8 @@ function renderHistory() {
     }
   }
 
-  status.textContent = `${historyData.moisture.length} Feuchte- & ${historyData.waterLevel.length} Wasser-Messpunkte`;
+  status.textContent = `${historyData.moisture.length} Feuchte · ${historyData.waterLevel.length} Wasser · ${historyData.airHumidity.length} Luft · ${historyData.airTemperature.length} Temp.`;
 }
-
 async function refreshHistory(hours = selectedHours) {
   selectedHours = hours;
   const status = document.getElementById('history-status');
@@ -298,15 +320,21 @@ const tooltip = document.getElementById('history-tooltip');
 const hoverLine = document.getElementById('chart-hover-line');
 const hoverMoisture = document.getElementById('chart-hover-moisture');
 const hoverWater = document.getElementById('chart-hover-water');
+const hoverHumidity = document.getElementById('chart-hover-air-humidity');
+const hoverTemp = document.getElementById('chart-hover-air-temperature');
 
 if (chartWrap && chartSvg && tooltip) {
   chartWrap.addEventListener('pointermove', event => {
     const showMoisture = selectedMetric === 'all' || selectedMetric === 'moisture';
     const showWater = selectedMetric === 'all' || selectedMetric === 'water';
+    const showHumidity = selectedMetric === 'all' || selectedMetric === 'airHumidity';
+    const showTemp = selectedMetric === 'all' || selectedMetric === 'airTemperature';
 
     const allTimestamps = [
       ...(showMoisture ? historyData.moisture.map(d => new Date(d.created_at).getTime()) : []),
-      ...(showWater ? historyData.waterLevel.map(d => new Date(d.created_at).getTime()) : [])
+      ...(showWater ? historyData.waterLevel.map(d => new Date(d.created_at).getTime()) : []),
+      ...(showHumidity ? historyData.airHumidity.map(d => new Date(d.created_at).getTime()) : []),
+      ...(showTemp ? historyData.airTemperature.map(d => new Date(d.created_at).getTime()) : [])
     ];
     if (allTimestamps.length < 2) return;
 
@@ -321,6 +349,8 @@ if (chartWrap && chartSvg && tooltip) {
 
     const nearM = showMoisture ? findNearestPoint(historyData.moisture, targetMs) : null;
     const nearW = showWater ? findNearestPoint(historyData.waterLevel, targetMs) : null;
+    const nearH = showHumidity ? findNearestPoint(historyData.airHumidity, targetMs) : null;
+    const nearT = showTemp ? findNearestPoint(historyData.airTemperature, targetMs) : null;
 
     hoverLine.setAttribute('x1', clampedX.toFixed(1));
     hoverLine.setAttribute('x2', clampedX.toFixed(1));
@@ -350,6 +380,26 @@ if (chartWrap && chartSvg && tooltip) {
       hoverWater.hidden = true;
     }
 
+    if (nearH && hoverHumidity) {
+      const hY = PLOT.bottom - (Math.max(0, Math.min(100, nearH.value)) / 100) * plotHeight;
+      hoverHumidity.setAttribute('cx', clampedX.toFixed(1));
+      hoverHumidity.setAttribute('cy', hY.toFixed(1));
+      hoverHumidity.hidden = false;
+      lines.push(`Luftfeuchte: <strong>${Math.round(nearH.value)} %</strong>`);
+    } else if (hoverHumidity) {
+      hoverHumidity.hidden = true;
+    }
+
+    if (nearT && hoverTemp) {
+      const tY = PLOT.bottom - (Math.max(0, Math.min(40, nearT.value)) / 40) * plotHeight;
+      hoverTemp.setAttribute('cx', clampedX.toFixed(1));
+      hoverTemp.setAttribute('cy', tY.toFixed(1));
+      hoverTemp.hidden = false;
+      lines.push(`Temperatur: <strong>${Number(nearT.value).toFixed(1)} °C</strong>`);
+    } else if (hoverTemp) {
+      hoverTemp.hidden = true;
+    }
+
     tooltip.innerHTML = lines.join('<br>');
     tooltip.hidden = false;
   });
@@ -359,6 +409,8 @@ if (chartWrap && chartSvg && tooltip) {
     hoverLine.hidden = true;
     hoverMoisture.hidden = true;
     hoverWater.hidden = true;
+    if (hoverHumidity) hoverHumidity.hidden = true;
+    if (hoverTemp) hoverTemp.hidden = true;
   });
 }
 

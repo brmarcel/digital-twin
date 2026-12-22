@@ -509,6 +509,13 @@ button.danger { color: var(--button-danger-text); background: var(--button-dange
   border-top: 2px dashed var(--amber);
   display: inline-block;
 }
+.legend-dot.air-humidity {
+  background: #38bdf8;
+}
+
+.legend-dot.air-temperature {
+  background: #f59e0b;
+}
 .fs-status-badge {
   font-size: 11px;
   color: var(--muted);
