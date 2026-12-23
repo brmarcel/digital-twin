@@ -21,7 +21,6 @@
   --brand-bg: #214438;
   --brand-border: #2f594a;
   --brand-icon: #91e1ba;
-  --brand-separator: #566b7e;
   --chip-bg: #1c2834;
   --indicator-idle: #758598;
   --indicator-glow: #68d3aa1b;
@@ -81,7 +80,6 @@ html[data-theme="light"] {
   --brand-bg: #e3f3eb;
   --brand-border: #c8e7da;
   --brand-icon: #167b58;
-  --brand-separator: #9baab8;
   --chip-bg: #ffffff;
   --indicator-idle: #9babba;
   --indicator-glow: #15856325;
@@ -144,7 +142,6 @@ button { -webkit-tap-highlight-color: transparent; }
 h1, h2, h3, p { margin-top: 0; }
 h1 { font-size: 17px; line-height: 1.25; letter-spacing: -.35px; font-weight: 680; margin: 0; }
 .brand p { font-size: 11px; color: var(--muted); margin: 4px 0 0; }
-.brand-separator { margin: 0 4px; color: var(--brand-separator); }
 .connection-chip { display: flex; align-items: center; gap: 8px; white-space: nowrap; background: var(--chip-bg); border: 1px solid var(--border); border-radius: 999px; padding: 8px 12px; font-size: 11px; color: var(--muted); }
 .indicator { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--indicator-idle); }
 .indicator.connected { background: var(--green); box-shadow: 0 0 0 3px var(--indicator-glow); }
@@ -265,6 +262,8 @@ button.panel-icon:hover { border-color: var(--green); color: var(--green); }
 .metric-detail.critical { color: var(--red); }
 .water-volume { font-size: 12px; color: var(--water-volume); margin-top: 12px; font-variant-numeric: tabular-nums; }
 .water-card .metric-detail { margin-top: 6px; }
+.water-range { font-size: 11px; line-height: 1.5; margin-top: 4px; color: var(--water-volume); }
+.water-range:empty { display: none; }
 
 /* Geräte- und Kommunikationsstatus (nur Ist-Zustände) */
 .status-card { padding-top: 20px; }
@@ -415,15 +414,8 @@ button.danger { color: var(--button-danger-text); background: var(--button-dange
 .fs-back-btn:hover {
   border-color: var(--green);
 }
-.fs-eyebrow {
-  display: block;
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 1.1px;
-  color: var(--faint);
-}
 .fs-header h2 {
-  margin: 3px 0 0;
+  margin: 0;
   font-size: 19px;
   font-weight: 680;
 }
@@ -516,6 +508,19 @@ button.danger { color: var(--button-danger-text); background: var(--button-dange
 .legend-dot.air-temperature {
   background: #f59e0b;
 }
+.legend-line.forecast {
+  width: 14px;
+  height: 0;
+  border-top: 2px dashed var(--forecast-color, var(--green));
+  display: inline-block;
+}
+.forecast-line { fill: none; stroke: var(--forecast-color, var(--green)); stroke-width: 2.6; stroke-dasharray: 7 5; }
+.forecast-band { fill: var(--forecast-color, var(--green)); opacity: .16; }
+.forecast-now { stroke: var(--muted); stroke-width: 1; }
+.forecast-threshold { stroke: var(--text); stroke-width: 1.2; opacity: .55; }
+.forecast-point { fill: var(--forecast-color, var(--green)); stroke: var(--feedback-bg); stroke-width: 2; }
+.forecast-point-label { font-weight: 700; paint-order: stroke; stroke: var(--feedback-bg); stroke-width: 4px; }
+.forecast-quality { margin: 12px 2px 0; font-size: 12px; line-height: 1.55; color: var(--muted); }
 .fs-status-badge {
   font-size: 11px;
   color: var(--muted);
@@ -773,6 +778,7 @@ button.danger { color: var(--button-danger-text); background: var(--button-dange
 }
 .target-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--viewer-chip-border); }
 .target-fact { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.target-fact:first-child { grid-column: 1 / -1; }
 .target-fact-label { font-size: 10px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--faint); }
 .target-fact strong { font-size: 13px; color: var(--text); }
 #target-forecast[data-state="now"] { color: var(--amber); }

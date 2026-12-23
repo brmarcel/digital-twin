@@ -14,6 +14,41 @@ const SUPABASE_ANON_KEY = 'sb_publishable_tkv9VpTyWRaPnyY4ei3lgQ_pHN4Wp09';
 // Muss exakt mit der DEVICE_ID in deiner Supabase Edge Function (index.ts) übereinstimmen!
 const DEVICE_ID = 'esp32-plant-pot';
 
+// Supabase liefert höchstens 1.000 Zeilen je Anfrage, größere Mengen kommen seitenweise.
+const PAGE_SIZE = 1000;
+const MAX_PAGES = 12;
+const FORECAST_DAYS = 60;
+
+/**
+ * Lädt alle Seiten einer Abfrage.
+ * @param {(from: number, to: number) => PromiseLike<{data: object[] | null, error: object | null}>} loadPage
+ */
+async function loadAllPages(loadPage) {
+  const rows = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const { data, error } = await loadPage(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
+    if (error) return { data: rows, error };
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < PAGE_SIZE) break;
+  }
+  return { data: rows, error: null };
+}
+
+/** Teilt Datenbankzeilen nach Messgröße auf. */
+function splitByMetric(rows) {
+  const only = metric => rows.filter(r => r.metric === metric);
+  return {
+    moisture: only('moisture'),
+    airHumidity: only('air_humidity'),
+    airTemperature: only('air_temperature'),
+    waterLevel: only('water_level').map(r => ({
+      created_at: r.created_at,
+      volumeMl: r.value,
+      value: Math.max(0, Math.min(100, (r.value / WATER_CAPACITY_ML) * 100))
+    }))
+  };
+}
+
 export function createHistoryStore() {
   const isConfigured =
     SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('DEIN-PROJEKT');
@@ -38,6 +73,15 @@ export function createHistoryStore() {
     return;
   }
 
+  /** Lädt Mittelwerte je Zeitabschnitt, zeitlich aufsteigend und vollständig. */
+  function loadAggregated(hours, buckets) {
+    return loadAllPages((from, to) => supabase
+      .rpc('get_aggregated_readings', { p_device_id: DEVICE_ID, p_hours: hours, p_buckets: buckets })
+      .order('created_at', { ascending: true })
+      .order('metric')
+      .range(from, to));
+  }
+
   /**
    * Lädt Sensorwerte (Bodenfeuchte, Wasserstand, Luftfeuchtigkeit, Temperatur)
    * sowie Bewässerungsereignisse für den gewählten Zeitraum in Stunden.
@@ -57,20 +101,9 @@ export function createHistoryStore() {
 
     const since = new Date(Date.now() - hours * 3600 * 1000).toISOString();
 
-    const readingsPromise =
-      hours <= 48
-        ? supabase
-            .from('sensor_readings')
-            .select('created_at, metric, value')
-            .eq('device_id', DEVICE_ID)
-            .gte('created_at', since)
-            .order('created_at', { ascending: true })
-            .limit(2000)
-        : supabase.rpc('get_aggregated_readings', {
-            p_device_id: DEVICE_ID,
-            p_hours: hours,
-            p_buckets: 240
-          });
+    // Der Topf sendet zeitweise alle paar Sekunden: Bis 48 Stunden reichen Mittelwerte
+    // über 2 Minuten (etwa 1 Pixel im Diagramm), sonst wären es weit über 10.000 Zeilen.
+    const readingsPromise = loadAggregated(hours, hours <= 48 ? hours * 30 : 240);
 
     const eventsPromise = supabase
       .from('watering_events')
@@ -89,27 +122,23 @@ export function createHistoryStore() {
       console.warn('Bewässerungshistorie Fehler:', eventsRes.error.message);
     }
 
-    const rows = readingsRes.data ?? [];
-    const moisture = rows.filter(r => r.metric === 'moisture');
-    // <--- STELLE 2: Die beiden neuen Metriken herausfiltern
-    const airHumidity = rows.filter(r => r.metric === 'air_humidity');
-    const airTemperature = rows.filter(r => r.metric === 'air_temperature');
-    const waterLevel = rows
-      .filter(r => r.metric === 'water_level')
-      .map(r => ({
-        created_at: r.created_at,
-        volumeMl: r.value,
-        value: Math.max(0, Math.min(100, (r.value / WATER_CAPACITY_ML) * 100))
-      }));
-
     return {
-      moisture,
-      waterLevel,
-      airHumidity,      // <--- NEU
-      airTemperature,   // <--- NEU
+      ...splitByMetric(readingsRes.data ?? []),
       wateringEvents: eventsRes.data ?? []
     };
   }
 
-  return { isConfigured, saveReading, saveWateringEvent, loadHistory };
+  /**
+   * Lädt Stundenwerte der letzten Wochen als Lerngrundlage für die Gießvorhersage.
+   * Schlägt das fehl, bleibt es bei der einfachen Trendschätzung.
+   */
+  async function loadForecastHistory() {
+    if (!supabase) return splitByMetric([]);
+    const hours = FORECAST_DAYS * 24;
+    const { data, error } = await loadAggregated(hours, hours);
+    if (error) throw new Error(error.message);
+    return splitByMetric(data);
+  }
+
+  return { isConfigured, saveReading, saveWateringEvent, loadHistory, loadForecastHistory };
 }

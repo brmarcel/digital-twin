@@ -3,7 +3,8 @@
  * Pflanzenauswahl unter dem 3D-Modell und Sollwert-Fenster daneben.
  * Vergleicht empfangene Messwerte mit dem Profil der gewählten Pflanze.
  */
-import { PLANTS, PLANT_STORAGE_KEY, rateValue, forecastWatering } from './plants.js';
+import { formatForecastTime, formatMargin } from './forecastText.js';
+import { PLANTS, PLANT_STORAGE_KEY, rateValue } from './plants.js';
 
 const SCALES = {
   moisture: { min: 0, max: 100, unit: '%', digits: 0 },
@@ -19,8 +20,6 @@ const STATUS_TEXT = {
 
 const PANEL_STORAGE_KEY = 'plant-twin-targets-visible';
 const AUTO_THRESHOLD = { min: 10, max: 60, step: 5 };
-const MAX_SAMPLES = 2000;
-const SAMPLE_WINDOW_MS = 24 * 3600 * 1000;
 
 function loadSelection() {
   try {
@@ -53,22 +52,27 @@ function formatDuration(hours) {
  * @param {object} callbacks
  * @param {(id: string | null) => void} callbacks.onSpeciesChange - Neue Pflanze für das 3D-Modell.
  * @param {(vitality: number) => void} callbacks.onVitalityChange - 1 = vital, 0 = welk.
+ * @param {(lowerBound: number) => object} callbacks.getForecast - Prognose bis zur Feuchtegrenze (forecast.js).
+ * @param {() => number | null} callbacks.getAutoThreshold - Schwelle der aktiven Automatik oder null.
  * @param {(visible: boolean) => void} [callbacks.onVisibilityChange] - Sollwert-Fenster ein-/ausgeblendet.
  * @returns {{
  *   showMoisture: (value: number) => void,
  *   showTemperature: (value: number | null) => void,
  *   showAirHumidity: (value: number | null) => void,
- *   setMoistureHistory: (series: {created_at: string, value: number}[]) => void,
+ *   refreshForecast: () => void,
  *   getSpecies: () => string | null
  * }}
  */
-export function createPlantPanel({ onSpeciesChange, onVitalityChange, onVisibilityChange = () => {} }) {
+export function createPlantPanel({
+  onSpeciesChange, onVitalityChange, getForecast, getAutoThreshold, onVisibilityChange = () => {}
+}) {
   const options = [...document.querySelectorAll('.plant-option')];
   const title = document.getElementById('target-title');
   const latin = document.getElementById('target-latin');
   const empty = document.getElementById('target-empty');
   const content = document.getElementById('target-content');
   const forecast = document.getElementById('target-forecast');
+  const forecastLabel = document.getElementById('target-forecast-label');
   const forecastDetail = document.getElementById('target-forecast-detail');
   const light = document.getElementById('target-light');
   const note = document.getElementById('target-note');
@@ -81,8 +85,6 @@ export function createPlantPanel({ onSpeciesChange, onVitalityChange, onVisibili
   const closeButton = document.getElementById('target-close');
 
   const readings = { moisture: null, temperature: null, airHumidity: null };
-  /** @type {{time: number, value: number}[]} */
-  let samples = [];
   let species = loadSelection();
 
   function recommendedThreshold(profile) {
@@ -114,24 +116,42 @@ export function createPlantPanel({ onSpeciesChange, onVitalityChange, onVisibili
   }
 
   function renderForecast(profile) {
-    const result = forecastWatering(samples, profile.moisture.min);
+    // Gießt der Topf selbst, zählt dessen Schwelle und nicht der Sollwert der Pflanze.
+    const autoThreshold = getAutoThreshold();
+    const isAuto = autoThreshold !== null;
+    const lowerBound = isAuto ? autoThreshold : profile.moisture.min;
+    const result = getForecast(lowerBound);
+    forecastLabel.textContent = isAuto ? 'Nächstes automatisches Gießen' : 'Gießen';
     forecast.dataset.state = result.state;
     switch (result.state) {
       case 'now':
-        forecast.textContent = 'Jetzt gießen';
-        forecastDetail.textContent = `unter ${profile.moisture.min} %`;
+        forecast.textContent = isAuto ? 'Jetzt fällig' : 'Jetzt gießen';
+        forecastDetail.textContent = `unter ${lowerBound} %`;
         break;
       case 'forecast':
-        forecast.textContent = formatDuration(result.hours);
-        forecastDetail.textContent = 'aus Feuchteverlauf';
+        if (result.source === 'model') {
+          forecast.textContent = formatForecastTime(result);
+          forecastDetail.textContent = `KI-Prognose · ${formatMargin(result.marginHours)}`;
+        } else {
+          forecast.textContent = formatDuration(result.hours);
+          forecastDetail.textContent = 'aus Feuchteverlauf';
+        }
         break;
       case 'stable':
         forecast.textContent = 'Nicht absehbar';
         forecastDetail.textContent = 'Feuchte stabil';
         break;
+      case 'saturated':
+        forecast.textContent = 'Nicht absehbar';
+        forecastDetail.textContent = 'Sensor am Anschlag (100 %)';
+        break;
+      case 'stale':
+        forecast.textContent = 'Noch offen';
+        forecastDetail.textContent = 'keine aktuellen Messwerte';
+        break;
       default:
         forecast.textContent = 'Noch offen';
-        forecastDetail.textContent = 'braucht 1 Std. Verlauf';
+        forecastDetail.textContent = 'braucht 1 Std. ruhigen Verlauf';
     }
   }
 
@@ -224,19 +244,12 @@ export function createPlantPanel({ onSpeciesChange, onVitalityChange, onVisibili
     applyButton.textContent = 'Übernommen, rechts noch speichern';
   });
 
-  function addSample(time, value) {
-    samples.push({ time, value });
-    const cutoff = Date.now() - SAMPLE_WINDOW_MS;
-    samples = samples.filter(s => s.time >= cutoff).slice(-MAX_SAMPLES);
-  }
-
   onSpeciesChange(species);
   render();
 
   return {
     showMoisture(value) {
       readings.moisture = value;
-      addSample(Date.now(), value);
       render();
     },
     showTemperature(value) {
@@ -247,16 +260,9 @@ export function createPlantPanel({ onSpeciesChange, onVitalityChange, onVisibili
       readings.airHumidity = typeof value === 'number' && Number.isFinite(value) ? value : null;
       render();
     },
-    /** Ergänzt gespeicherte Feuchtewerte (z. B. letzte 24 Std. aus Supabase) für die Gießprognose. */
-    setMoistureHistory(series) {
-      const stored = series
-        .map(item => ({ time: new Date(item.created_at).getTime(), value: Number(item.value) }))
-        .filter(s => Number.isFinite(s.time) && Number.isFinite(s.value));
-      const oldestLive = samples.length ? samples[0].time : Infinity;
-      samples = [...stored.filter(s => s.time < oldestLive), ...samples]
-        .sort((a, b) => a.time - b.time)
-        .slice(-MAX_SAMPLES);
-      render();
+    /** Zeigt eine geänderte Prognose an (neuer Verlauf, neues Modell, andere Betriebsart). */
+    refreshForecast() {
+      if (species) renderForecast(PLANTS[species]);
     },
     getSpecies: () => species
   };

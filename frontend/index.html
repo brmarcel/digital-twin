@@ -50,7 +50,7 @@
         </div>
         <div>
           <h1>Digitaler Blumentopf</h1>
-          <p>Digital Twin <span class="brand-separator">/</span> Monitoring & Steuerung</p>
+          <p>Digitaler Zwilling</p>
         </div>
       </div>
       <div class="header-actions">
@@ -169,12 +169,13 @@
           <div id="moisture-state" class="metric-detail">Warte auf Messwerte</div>
         </section>
 
-        <section class="metric-card air-humidity-card" aria-labelledby="air-humidity-title">
+        <section class="metric-card air-humidity-card metric-card-clickable" data-open-history="airHumidity" role="button" tabindex="0" aria-labelledby="air-humidity-title">
           <div class="metric-card-top">
             <div class="metric-heading">
               <span class="metric-icon air-humidity-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3C9.2 7.1 6.5 10 6.5 14a5.5 5.5 0 0 0 11 0C17.5 10 14.8 7.1 12 3Z"/><path d="M9.5 15.5c.3 1 1.1 1.7 2.5 1.9"/></svg></span>
               <h3 id="air-humidity-title">Luftfeuchtigkeit</h3>
             </div>
+            <span class="metric-link-hint">Verlauf →</span>
           </div>
           <div class="metric-number" id="air-humidity" aria-live="polite">– <span>%</span></div>
           <div class="progress-track air-humidity-track" id="air-humidity-progress" role="progressbar" aria-label="Luftfeuchtigkeit" aria-valuemin="0" aria-valuemax="100" aria-valuetext="Keine Messdaten">
@@ -183,12 +184,13 @@
           <div id="air-humidity-state" class="metric-detail">Warte auf Messwerte</div>
         </section>
 
-        <section class="metric-card air-temperature-card" aria-labelledby="air-temperature-title">
+        <section class="metric-card air-temperature-card metric-card-clickable" data-open-history="airTemperature" role="button" tabindex="0" aria-labelledby="air-temperature-title">
           <div class="metric-card-top">
             <div class="metric-heading">
               <span class="metric-icon air-temperature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V5a3 3 0 0 0-6 0v9.76a5 5 0 1 0 6 0Z"/><path d="M11 8v9"/></svg></span>
               <h3 id="air-temperature-title">Temperatur</h3>
             </div>
+            <span class="metric-link-hint">Verlauf →</span>
           </div>
           <div class="metric-number" id="air-temperature" aria-live="polite">– <span>°C</span></div>
           <div id="air-temperature-state" class="metric-detail">Warte auf Messwerte</div>
@@ -208,6 +210,7 @@
           </div>
           <div class="water-volume" id="water-volume">– / 1.800 ml</div>
           <div id="water-state" class="metric-detail" role="status">Warte auf Messwerte</div>
+          <div id="water-range" class="water-range"></div>
         </section>
 
         <section class="status-card" aria-labelledby="status-title">
@@ -282,7 +285,7 @@
             </ul>
             <div class="target-facts">
               <div class="target-fact">
-                <span class="target-fact-label">Gießen</span>
+                <span id="target-forecast-label" class="target-fact-label">Gießen</span>
                 <strong id="target-forecast">–</strong>
                 <span id="target-forecast-detail" class="target-fact-detail"></span>
               </div>
@@ -356,7 +359,6 @@
         <div class="fs-title-group">
           <button type="button" id="fs-close-btn" class="fs-back-btn">← Zurück zum Dashboard</button>
           <div>
-            <span class="fs-eyebrow">LANGZEITANALYSE · 6 MONATE SPEICHER</span>
             <h2 id="fs-history-title">Sensordaten & Bewässerungsverlauf</h2>
           </div>
         </div>
@@ -385,10 +387,11 @@
           <div class="fs-chart-topbar">
             <div class="history-legend" aria-hidden="true">
               <span id="legend-item-moisture"><i class="legend-dot moisture"></i> Bodenfeuchte (%)</span>
-              <span id="legend-item-water"><i class="legend-dot water"></i> Wasserstand (% / ml)</span>
+              <span id="legend-item-water"><i class="legend-dot water"></i> Wasserstand (%)</span>
               <span id="legend-item-air-humidity"><i class="legend-dot air-humidity"></i> Luftfeuchte (%)</span>
               <span id="legend-item-air-temperature"><i class="legend-dot air-temperature"></i> Temperatur (°C)</span>
               <span><i class="legend-line pump"></i> Bewässerungsvorgang</span>
+              <span id="legend-item-forecast" hidden><i class="legend-line forecast"></i> <span id="legend-forecast-label">KI-Prognose</span></span>
             </div>
             <div id="history-status" class="fs-status-badge">Lade Daten …</div>
           </div>
@@ -401,24 +404,26 @@
               <line x1="72" y1="200" x2="848" y2="200" class="chart-grid" />
               <line x1="72" y1="285" x2="848" y2="285" class="chart-grid" />
               <line x1="72" y1="370" x2="848" y2="370" class="chart-axis-line" />
-              <line x1="72" y1="30" x2="72" y2="370" class="chart-axis-line" />
-              <line x1="848" y1="30" x2="848" y2="370" class="chart-axis-line" />
 
-              <!-- Y-Achse links: Prozent -->
-              <text x="62" y="34" class="chart-axis-text" text-anchor="end">100 %</text>
-              <text x="62" y="119" class="chart-axis-text" text-anchor="end">75 %</text>
-              <text x="62" y="204" class="chart-axis-text" text-anchor="end">50 %</text>
-              <text x="62" y="289" class="chart-axis-text" text-anchor="end">25 %</text>
-              <text x="62" y="374" class="chart-axis-text" text-anchor="end">0 %</text>
-              <text x="18" y="200" class="chart-axis-title" text-anchor="middle" transform="rotate(-90 18 200)">Füllstand / Feuchte (%)</text>
-
-              <!-- Y-Achse rechts: Milliliter (1.800 ml Kapazität) -->
-              <text x="858" y="34" class="chart-axis-text" text-anchor="start">1.800 ml</text>
-              <text x="858" y="119" class="chart-axis-text" text-anchor="start">1.350 ml</text>
-              <text x="858" y="204" class="chart-axis-text" text-anchor="start">900 ml</text>
-              <text x="858" y="289" class="chart-axis-text" text-anchor="start">450 ml</text>
-              <text x="858" y="374" class="chart-axis-text" text-anchor="start">0 ml</text>
-              <text x="906" y="200" class="chart-axis-title" text-anchor="middle" transform="rotate(90 906 200)">Wassermenge (ml)</text>
+              <!-- Y-Achsen: Einheit und Werte setzt js/main.js passend zur Messgröße -->
+              <g id="chart-axis-left">
+                <line x1="72" y1="30" x2="72" y2="370" class="chart-axis-line" />
+                <text id="chart-y-left-0" x="62" y="34" class="chart-axis-text" text-anchor="end"></text>
+                <text id="chart-y-left-1" x="62" y="119" class="chart-axis-text" text-anchor="end"></text>
+                <text id="chart-y-left-2" x="62" y="204" class="chart-axis-text" text-anchor="end"></text>
+                <text id="chart-y-left-3" x="62" y="289" class="chart-axis-text" text-anchor="end"></text>
+                <text id="chart-y-left-4" x="62" y="374" class="chart-axis-text" text-anchor="end"></text>
+                <text id="chart-y-left-title" x="18" y="200" class="chart-axis-title" text-anchor="middle" transform="rotate(-90 18 200)"></text>
+              </g>
+              <g id="chart-axis-right">
+                <line x1="848" y1="30" x2="848" y2="370" class="chart-axis-line" />
+                <text id="chart-y-right-0" x="858" y="34" class="chart-axis-text" text-anchor="start"></text>
+                <text id="chart-y-right-1" x="858" y="119" class="chart-axis-text" text-anchor="start"></text>
+                <text id="chart-y-right-2" x="858" y="204" class="chart-axis-text" text-anchor="start"></text>
+                <text id="chart-y-right-3" x="858" y="289" class="chart-axis-text" text-anchor="start"></text>
+                <text id="chart-y-right-4" x="858" y="374" class="chart-axis-text" text-anchor="start"></text>
+                <text id="chart-y-right-title" x="906" y="200" class="chart-axis-title" text-anchor="middle" transform="rotate(90 906 200)"></text>
+              </g>
 
               <!-- X-Achse: 5 Zeitstempel -->
               <text id="chart-x-0" x="72" y="394" class="chart-axis-text" text-anchor="start">–</text>
@@ -431,11 +436,14 @@
               <!-- Bewässerungs-Markierungen -->
               <g id="history-events-layer"></g>
 
-<!-- Datenlinien -->
-              <path id="history-line-water" fill="none" stroke="var(--blue)" stroke-width="2.6" stroke-linejoin="round" d="" />
-              <path id="history-line-moisture" fill="none" stroke="var(--green)" stroke-width="3" stroke-linejoin="round" d="" />
-              <path id="history-line-air-humidity" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linejoin="round" d="" />
-              <path id="history-line-air-temperature" fill="none" stroke="#f59e0b" stroke-width="2.4" stroke-linejoin="round" d="" />
+              <!-- Prognose: Unsicherheit, Linie, Feuchtegrenze und Gießzeitpunkt -->
+              <g id="history-forecast-layer"></g>
+
+              <!-- Datenlinien -->
+              <path id="history-line-water" fill="none" stroke="var(--blue)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" d="" />
+              <path id="history-line-moisture" fill="none" stroke="var(--green)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" d="" />
+              <path id="history-line-air-humidity" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" d="" />
+              <path id="history-line-air-temperature" fill="none" stroke="#f59e0b" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" d="" />
                           
               <!-- Interaktiver Hover-Cursor -->
               <line id="chart-hover-line" x1="0" y1="30" x2="0" y2="370" class="chart-hover-line" hidden />
@@ -443,6 +451,11 @@
               <circle id="chart-hover-water" cx="0" cy="0" r="5" fill="var(--blue)" hidden />
               <circle id="chart-hover-air-humidity" cx="0" cy="0" r="5" fill="#38bdf8" hidden />
               <circle id="chart-hover-air-temperature" cx="0" cy="0" r="5" fill="#f59e0b" hidden />
+            </svg>
+            <div id="history-tooltip" class="fs-tooltip" hidden></div>
+          </div>
+          <p id="forecast-quality" class="forecast-quality" hidden></p>
+        </div>
 
         <!-- Rechte Seitenkarte: Bewässerungshistorie & Kennzahlen -->
         <aside class="fs-events-card">
